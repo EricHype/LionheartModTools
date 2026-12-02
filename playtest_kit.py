@@ -36,6 +36,24 @@ TREES = {
 }
 
 
+# The turn probe (mods/playtest-kit/build_turn_probe.py) arms from any companion's menu, so it can be armed where the
+# trouble is rather than only in Barcelona.
+COMPANION_TREE = "Resources/Levels/Generic Companion Dialog.DialogTree"
+COMPANION_NODE = "01 Conversation Start"
+PROBE_HOOK = ("Requirement=!None" + CR + "Reply Text=[TEST KIT] Watch companions for turning hostile." + CR +
+              "Go to node ID=" + CR + "Custom Action=CUseCannedActionAction" + CR + "{" + CR +
+              "Canned Object=Common Objects and Scripts/Playtest/Turn Probe Arm" + CR + "}" + CR + CR)
+
+
+def probe_hooked(t):
+    assert "TEST KIT" not in t
+    i = t.index("Node ID=" + COMPANION_NODE + CR)
+    k = re.compile("Should Have Voiceover=[01]" + CR).search(t, i).end()
+    assert t.startswith(CR, k)
+    k += len(CR)
+    return t[:k] + PROBE_HOOK + t[k:]
+
+
 def base_tree(rel):
     p = FIXT / rel
     if p.exists():
@@ -77,6 +95,11 @@ def on():
         out = KIT / "files" / rel; out.parent.mkdir(parents=True, exist_ok=True)
         out.write_bytes(hooked(t, nodes).encode("latin-1"))
         print(f"{rel.split('/')[-1]}: hooked {len(nodes)} node(s) over the {src} tree")
+    subprocess.run([sys.executable, str(KIT / "build_turn_probe.py")], check=True)
+    t, src = base_tree(COMPANION_TREE)
+    out = KIT / "files" / COMPANION_TREE; out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_bytes(probe_hooked(t).encode("latin-1"))
+    print(f"{COMPANION_TREE.split('/')[-1]}: turn probe reply over the {src} tree")
     manifest = json.loads((KIT / "mod.json").read_text(encoding="utf-8"))
     manifest["files"] = sorted(str(x.relative_to(KIT / "files")).replace("\\", "/") for x in (KIT / "files").rglob("*") if x.is_file())
     (KIT / "mod.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
@@ -98,10 +121,13 @@ def off():
 
 def verify(expect):
     with zipfile.ZipFile(GAME / "data.dat") as zf:
-        for rel in TREES:
+        for rel in list(TREES) + [COMPANION_TREE]:
             present = b"TEST KIT" in zf.read(rel)
             assert present == expect, rel
-    print("data.dat:", "menu present on Lope and Jafar" if expect else "no trace of the kit")
+        names = set(zf.namelist())
+        probe = "Resources/Common Objects and Scripts/Playtest/Turn Probe Arm.can"
+        assert (probe in names) == expect, probe
+    print("data.dat:", "menu present on Lope and Jafar, turn probe on the companion menu" if expect else "no trace of the kit")
 
 
 def status():
