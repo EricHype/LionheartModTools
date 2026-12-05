@@ -42,7 +42,11 @@ COMPANION_TREE = "Resources/Levels/Generic Companion Dialog.DialogTree"
 COMPANION_NODE = "01 Conversation Start"
 PROBE_HOOK = ("Requirement=!None" + CR + "Reply Text=[TEST KIT] Watch companions for turning hostile." + CR +
               "Go to node ID=" + CR + "Custom Action=CUseCannedActionAction" + CR + "{" + CR +
-              "Canned Object=Common Objects and Scripts/Playtest/Turn Probe Arm" + CR + "}" + CR + CR)
+              "Canned Object=Common Objects and Scripts/Playtest/Turn Probe Arm" + CR + "}" + CR + CR +
+              # the hit counter (mods/playtest-kit/build_hit_counter.py): strikes by perk, hits by the enemies' damaged script
+              "Requirement=!None" + CR + "Reply Text=[TEST KIT] Count Fang's and Fernand's hits." + CR +
+              "Go to node ID=" + CR + "Custom Action=CUseCannedActionAction" + CR + "{" + CR +
+              "Canned Object=Common Objects and Scripts/Playtest/Hit Counter Arm" + CR + "}" + CR + CR)
 
 
 def probe_hooked(t):
@@ -96,6 +100,7 @@ def on():
         out.write_bytes(hooked(t, nodes).encode("latin-1"))
         print(f"{rel.split('/')[-1]}: hooked {len(nodes)} node(s) over the {src} tree")
     subprocess.run([sys.executable, str(KIT / "build_turn_probe.py")], check=True)
+    subprocess.run([sys.executable, str(KIT / "build_hit_counter.py")], check=True)
     t, src = base_tree(COMPANION_TREE)
     out = KIT / "files" / COMPANION_TREE; out.parent.mkdir(parents=True, exist_ok=True)
     out.write_bytes(probe_hooked(t).encode("latin-1"))
