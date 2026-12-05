@@ -9,9 +9,13 @@ Arming (a [TEST KIT] reply in the companion menu, see playtest_kit.py) gives eve
 
 * a CHandleMessageAI on GoToCombat: prints "[PROBE] <name> was sent into combat." and adds the companion's bit to
   `Fixt Probe GoToCombat` on Player1;
-* a CRepeatTimerTriggerAI, every second: the first time the companion carries `Enemy`, or no longer carries
-  `Companion`, prints the matching line and adds its bit to `Fixt Probe Enemy` / `Fixt Probe Left`; a per-companion
-  `Fixt Probe Reported` flag keeps each line to one print.
+* a CRepeatTimerTriggerAI, every second: the first time the companion carries `Enemy`, or carries neither
+  `Companion` nor `Player Friend`, prints the matching line and adds its bit to `Fixt Probe Enemy` /
+  `Fixt Probe Left`; a per-companion `Fixt Probe Reported` flag keeps each line to one print.
+
+Membership is `Companion,Player Friend` (a comma list matches any of its categories, as `Healing.Skill`'s
+`Player,Player Friend` does) because Fernand carries `Player Friend` only. Checking `Companion` alone reported him
+as having left the moment the probe armed, on the Doomed Plateau.
 
 Bits are 2**index in NAMES, so a variable's value says which companions fired. Variables use permanent=0 with
 accumulation, the form that is recorded (permanent non-accumulating modifiers never are).
@@ -30,7 +34,7 @@ NAMES = ["Bishop Diego", "Cervantes", "Cortes", "Cortes with arm", "Darsh", "Dis
 DESC = {
     "Fixt Probe GoToCombat": "Turn probe: sum of 2^i for each companion i that received GoToCombat.",
     "Fixt Probe Enemy": "Turn probe: sum of 2^i for each companion i first seen carrying Enemy.",
-    "Fixt Probe Left": "Turn probe: sum of 2^i for each companion i first seen without Companion.",
+    "Fixt Probe Left": "Turn probe: sum of 2^i for each companion i first seen with neither Companion nor Player Friend.",
     "Fixt Probe Reported": "Turn probe, on the companion: 1 once its category change has been reported.",
     "Fixt Probe Armed": "Turn probe, on the companion: 1 once the probe is attached.",
 }
@@ -81,7 +85,7 @@ def watchers(i, n):
     left = multi([say("[PROBE] %s has left the party." % n), add("Fixt Probe Left", bit, "Player1"),
                   add("Fixt Probe Reported", 1, n)])
     tick = if_var_zero("Fixt Probe Reported", n, multi([if_category(n, "Enemy", enemy, ""),
-                                                         if_category(n, "Companion", "", left)]))
+                                                         if_category(n, "Companion,Player Friend", "", left)]))
     handler = ("CAddAIAction\n{\nTarget Name=%s\nAI=CHandleMessageAI\n{\nMarked For Deletion=0\nPublisher=\n"
                "Message To Handle=GoToCombat\nAction=%s\n}\nDelay Between Adds=0\n}" % (n, on_msg))
     timer = ("CAddAIAction\n{\nTarget Name=%s\nAI=CRepeatTimerTriggerAI\n{\nMarked For Deletion=0\nPublisher=\nAction=%s\n"
