@@ -6,7 +6,7 @@ opens. Then it accepts and saves, or with `probe` refuses (a refused herald stay
 and saves at once, so the save shows about where the herald was when the offer opened. Escape does not close an offer. Reports the herald's position, AIs and walk state.
 The player's QuickSave and Autosave are put back afterwards.
 
-    python bot_herald.py [west|north|south] [probe] [wait]
+    python bot_herald.py [west|north|southwest|south] [probe] [wait]
 """
 import math
 import re
@@ -17,7 +17,7 @@ import savecheck
 from bot_plateau import jump
 
 P = b.Path(b.__file__).parent / "playbot_shots"
-DIRS = {"west": (-1, 0), "north": (0, -1), "south": (0, 1)}
+DIRS = {"west": (-1, 0), "north": (0, -1), "south": (0, 1), "southwest": (-0.75, 0.9)}   # south of the door is a cliff
 name = sys.argv[1] if len(sys.argv) > 1 else "west"
 d = DIRS[name]
 PROBE = "probe" in sys.argv[2:]
@@ -74,8 +74,10 @@ with b.keep_saves(), b.run("herald walks up: %s%s" % (name, ", probe" if PROBE e
             gx, gy = b.centre_on_player()
     assert offer, "no conversation opened after ten steps"
     snap("offer")
-    b.shot_region(str(P / "herald_offer_close.png"), gx - 260, gy - 200, gx + 260, gy + 160)
-    b.step("screenshot herald_offer_close.png, around where the last step went")
+    # the player is somewhere on the last step's walk, from where it started (gx, gy) to its target (tx, ty), when the
+    # scene freezes them; frame that whole walk, with room round it for a herald a few hundred units off
+    b.shot_region(str(P / "herald_offer_close.png"), min(gx, tx) - 280, min(gy, ty) - 200, max(gx, tx) + 280, max(gy, ty) + 180)
+    b.step("screenshot herald_offer_close.png, framing the player's last step")
     b.step("offer replies: %d" % len(offer))
     if WAIT:
         for s in (20, 40, 60):
