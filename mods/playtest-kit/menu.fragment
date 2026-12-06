@@ -952,6 +952,42 @@ Text=What shall I make of you?
 Should Have Voiceover=0
 
 Requirement=!None
+Reply Text=Make me hard to kill. (play bot runs: +2000 health and heals 300 a second; this save only)
+Go to node ID=9003 character
+Custom Action=CAddCharacterModifierToCharacterAction
+{
+Modifier Description=Playtest kit: hard to kill
+Modification is permanent=0
+Character to modify=$Instigator
+Modifiers=Array
+{
+Item Count=2
+Modifier=CCharacterModifierDerivedAttribute
+{
+Modification Amount=CConstant
+{
+Constant Value=2000
+}
+Modification amount is a percent=0
+Allow Accumulation=1
+Derived character attribute to modify=Derived Character Attributes/(HP) Hit Points
+}
+Modifier=CCharacterModifierDerivedAttribute
+{
+Modification Amount=CConstant
+{
+Constant Value=3000
+}
+Modification amount is a percent=0
+Allow Accumulation=1
+Derived character attribute to modify=Derived Character Attributes/HealingRate
+}
+}
+OPTIONAL Duration=
+Expression Context=$Instigator
+}
+
+Requirement=!None
 Reply Text=Make me able to survive out there. (the developers' own level-10 package)
 Go to node ID=9003 character
 Custom Action=CUseCannedActionAction

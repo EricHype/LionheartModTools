@@ -4,3 +4,6 @@ __pycache__/
 *.tmp
 exports/
 bugs/
+playbot.log
+playbot_cal.json
+playbot_shots/

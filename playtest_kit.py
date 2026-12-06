@@ -40,7 +40,10 @@ TREES = {
 # trouble is rather than only in Barcelona.
 COMPANION_TREE = "Resources/Levels/Generic Companion Dialog.DialogTree"
 COMPANION_NODE = "01 Conversation Start"
-PROBE_HOOK = ("Requirement=!None" + CR + "Reply Text=[TEST KIT] Watch companions for turning hostile." + CR +
+# The playtest menu first, so any companion opens it from any save (the play bot reaches the kit's jumps this way),
+# then the turn probe and the hit counter.
+PROBE_HOOK = ("Requirement=!None" + CR + "Reply Text=[TEST KIT] Open the playtest menu." + CR + "Go to node ID=9000 playtest menu" + CR + CR +
+              "Requirement=!None" + CR + "Reply Text=[TEST KIT] Watch companions for turning hostile." + CR +
               "Go to node ID=" + CR + "Custom Action=CUseCannedActionAction" + CR + "{" + CR +
               "Canned Object=Common Objects and Scripts/Playtest/Turn Probe Arm" + CR + "}" + CR + CR +
               # the hit counter (mods/playtest-kit/build_hit_counter.py): strikes by perk, hits by the enemies' damaged script
@@ -50,12 +53,16 @@ PROBE_HOOK = ("Requirement=!None" + CR + "Reply Text=[TEST KIT] Watch companions
 
 
 def probe_hooked(t):
-    assert "TEST KIT" not in t
+    assert "TEST KIT" not in t and "Node ID=9000" not in t
     i = t.index("Node ID=" + COMPANION_NODE + CR)
     k = re.compile("Should Have Voiceover=[01]" + CR).search(t, i).end()
     assert t.startswith(CR, k)
     k += len(CR)
-    return t[:k] + PROBE_HOOK + t[k:]
+    t = t[:k] + PROBE_HOOK + t[k:]
+    menu = (KIT / "menu.fragment").read_bytes().decode("latin-1")
+    k = t.rindex("}" + CR)
+    assert t[k - len(CR):k] == CR
+    return t[:k] + DASH + CR + menu + t[k:]
 
 
 def base_tree(rel):
@@ -132,7 +139,7 @@ def verify(expect):
         names = set(zf.namelist())
         probe = "Resources/Common Objects and Scripts/Playtest/Turn Probe Arm.can"
         assert (probe in names) == expect, probe
-    print("data.dat:", "menu present on Lope and Jafar, turn probe on the companion menu" if expect else "no trace of the kit")
+    print("data.dat:", "menu present on Lope, Jafar and every companion, turn probe on the companion menu" if expect else "no trace of the kit")
 
 
 def status():
