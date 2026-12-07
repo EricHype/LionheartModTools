@@ -4,7 +4,7 @@ Every page's text is known exactly from mods/playtest-kit/jump.fragment, so each
 for lhfont's learner. Captures go to playbot_text/pages/<node id>.png with a manifest of node id -> reply texts.
 Every act page is captured, and the spawn-point pages of every EVERYth map, to keep the run near ten minutes.
 
-    python bot_capture.py [every]      # default 4
+    python bot_capture.py [every] [first act]      # defaults 4, 1
 """
 import json
 import sys
@@ -14,6 +14,7 @@ from bot_jump import nodes, HERE
 
 OUT = HERE / "playbot_text" / "pages"
 EVERY = int(sys.argv[1]) if len(sys.argv) > 1 else 4
+FIRST_ACT = int(sys.argv[2]) if len(sys.argv) > 2 else 1     # 1-based: skip acts already captured
 
 
 def safe(nid):
@@ -26,6 +27,7 @@ def snap(nid, manifest, N):
     b.wait(0.2)
     b.shot_region(str(OUT / (safe(nid) + ".png")), 395, 90, 800, 600)
     manifest[safe(nid)] = {"node": nid, "text": N[nid][0], "replies": [r[0] for r in N[nid][1]]}
+    (OUT / "manifest.json").write_text(json.dumps(manifest, indent=1), encoding="utf-8")   # a timeout keeps every label
 
 
 def take(N, nid, label, settle=1.5):
@@ -62,7 +64,7 @@ def main():
     root = "9100 go anywhere"
     snap(root, manifest, N)
     count = 0
-    for act_label, act_first in [(r[0], r[1]) for r in N[root][1] if r[0] != "Back."]:
+    for act_label, act_first in [(r[0], r[1]) for r in N[root][1] if r[0] != "Back."][FIRST_ACT - 1:]:
         take(N, root, act_label)
         pages = pages_from(N, act_first)
         for k, page in enumerate(pages):
