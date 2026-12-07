@@ -52,6 +52,19 @@ PROBE_HOOK = ("Requirement=!None" + CR + "Reply Text=[TEST KIT] Open the playtes
               "Canned Object=Common Objects and Scripts/Playtest/Hit Counter Arm" + CR + "}" + CR + CR)
 
 
+def kit_menu():
+    """menu.fragment, with "Go anywhere." before its last reply and the generated jump.fragment after it
+    (mods/playtest-kit/build_jump_menu.py)."""
+    menu = (KIT / "menu.fragment").read_bytes().decode("latin-1")
+    last = "Requirement=!None" + CR + "Reply Text=Nothing more."
+    assert menu.index(last) < menu.index(DASH)    # the first one is node 9000's
+    go = "Requirement=!None" + CR + "Reply Text=Go anywhere. (any spawn point of any map)" + CR + "Go to node ID=9100 go anywhere" + CR + CR
+    menu = menu.replace(last, go + last, 1)
+    jump = (KIT / "jump.fragment").read_bytes().decode("latin-1")
+    k = menu.rstrip(CR)
+    return k + CR + CR + DASH + CR + jump
+
+
 def probe_hooked(t):
     assert "TEST KIT" not in t and "Node ID=9000" not in t
     i = t.index("Node ID=" + COMPANION_NODE + CR)
@@ -59,7 +72,7 @@ def probe_hooked(t):
     assert t.startswith(CR, k)
     k += len(CR)
     t = t[:k] + PROBE_HOOK + t[k:]
-    menu = (KIT / "menu.fragment").read_bytes().decode("latin-1")
+    menu = kit_menu()
     k = t.rindex("}" + CR)
     assert t[k - len(CR):k] == CR
     return t[:k] + DASH + CR + menu + t[k:]
@@ -85,7 +98,7 @@ def hooked(t, nodes):
             t = t[:k] + HOOK + t[k:]
         else:
             t = t[:k] + CR + HOOK + t[k:]
-    menu = (KIT / "menu.fragment").read_bytes().decode("latin-1")
+    menu = kit_menu()
     k = t.rindex("}" + CR)
     assert t[k - len(CR):k] == CR
     return t[:k] + DASH + CR + menu + t[k:]
@@ -106,6 +119,7 @@ def on():
         out = KIT / "files" / rel; out.parent.mkdir(parents=True, exist_ok=True)
         out.write_bytes(hooked(t, nodes).encode("latin-1"))
         print(f"{rel.split('/')[-1]}: hooked {len(nodes)} node(s) over the {src} tree")
+    subprocess.run([sys.executable, str(KIT / "build_jump_menu.py")], check=True)
     subprocess.run([sys.executable, str(KIT / "build_turn_probe.py")], check=True)
     subprocess.run([sys.executable, str(KIT / "build_hit_counter.py")], check=True)
     t, src = base_tree(COMPANION_TREE)

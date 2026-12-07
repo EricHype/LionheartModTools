@@ -26,7 +26,7 @@ def jump(stem="beforefloor2", tough=True):
     b.choose(1)                                   # [TEST KIT] Open the playtest menu.
     rs = b.replies()
     b.step("menu replies: %d" % len(rs))
-    assert len(rs) == 12, rs
+    assert len(rs) == 13, rs   # the menu's replies, Go anywhere included
     if tough:
         b.choose(6)                               # Character setup.
         rs = b.replies()
@@ -34,7 +34,7 @@ def jump(stem="beforefloor2", tough=True):
         b.choose(1)                               # Make me hard to kill.
         b.choose(6)                               # Back.
         rs = b.replies()
-        assert len(rs) == 12, rs
+        assert len(rs) == 13, rs   # the menu's replies, Go anywhere included
     b.choose(2, settle=20)                        # The Doomed Plateau
     b.shot(str(P / "plateau_arrival.png"))
 

@@ -613,6 +613,9 @@ def replies(img=None):
     """Screen centres of the open conversation's replies, top to bottom. A reply is white text that starts at the reply
     boxes' indent, game x 444 to 462: the combat log's lines start at the panel's edge (about 413), the speaker's line
     is orange, the icon strip starts further in, and a torch's flame is not white. No such rows, no conversation."""
+    if img is None:
+        move(*at(200, 40))         # the pointer is white and sits on the reply just clicked: it can join two replies
+        time.sleep(0.15)
     w, h, rgb = img or grab()
     x0, _ = at(405, 0)
     x1, _ = at(785, 0)
