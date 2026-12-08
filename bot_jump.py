@@ -58,6 +58,7 @@ def capture_text(tag):
 
 def jump_to(map_name, spawn, companion="Fang"):
     steps = path_to(map_name, spawn)
+    b.walk_to(companion)                      # a companion can be anywhere on the map
     b.save()
     b.click_entity(companion, lift=10)
     b.wait(5)

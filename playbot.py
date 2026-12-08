@@ -368,7 +368,7 @@ def load_save(stem, settle=30):
     """From the main menu, load SaveGames/<stem>.sav. The list is newest first, one row per save."""
     saves = sorted((GAME / "SaveGames").glob("*.sav"), key=lambda p: -p.stat().st_mtime)
     i = [p.stem for p in saves].index(stem)
-    assert i < 17, "the row is below the fold; scrolling is not written yet"
+    shown = 17                        # rows the list shows; below that, its down arrow scrolls one row a click
     for n in range(6):
         click(*main_menu()[2])
         wait(2.5)
@@ -377,7 +377,13 @@ def load_save(stem, settle=30):
         step("the Load Game panel did not open (the menu moved?); retrying")
     else:
         raise RuntimeError("could not open the Load Game panel")
-    click(*at(205, 168 + 17 * i))     # the list's first row is at game y 168, rows 17 apart
+    row = i
+    if i >= shown:
+        for _ in range(i - shown + 1):
+            click(*at(500, 450))          # the list's down arrow
+            wait(0.25)
+        row = shown - 1
+    click(*at(205, 168 + 17 * row))   # the list's first row is at game y 168, rows 17 apart
     wait(1)
     click(*at(212, 480))              # Load
     wait(settle)
@@ -600,6 +606,42 @@ def centre_on_player(tries=4):
     raise RuntimeError("could not centre the camera on the player")
 
 
+def walk_to(name, on_conversation=None, steps=30, near=120):
+    """Walk the player toward a named entity until it is on screen within `near` game pixels' reach of being
+    clicked, re-reading positions from a save every step (the camera does not follow; centre_on_player brings it
+    back). If a conversation opens on the way, `on_conversation(replies)` is called to answer it; without one the
+    walk stops and returns False. Returns True when the entity is in view."""
+    for n in range(steps):
+        gx, gy = centre_on_player()
+        ents, cam = entities(BOT_SAVE), view()
+        if name not in ents:
+            raise RuntimeError("%s is not on this map" % name)
+        tx, ty, _ = ents[name][0]
+        ex, ey = tx - cam[0], ty - cam[1]
+        dist = ((ex - gx) ** 2 + (ey - gy) ** 2) ** 0.5
+        if 40 <= ex <= 760 and 40 <= ey <= 420 and dist <= near * 3:
+            return True
+        k = min(1.0, 330 / max(dist, 1))
+        cx, cy = gx + (ex - gx) * k, gy + (ey - gy) * k
+        step("walking toward %s: %d game px away; clicking %d, %d" % (name, dist, cx, cy))
+        click(*at(min(max(cx, 20), 780), min(max(cy, 30), 390)))     # clear of the HUD's top edge
+        for _ in range(6):
+            wait(1)
+            rs = replies()
+            if rs:
+                shots = Path(__file__).resolve().parent / "playbot_shots"
+                shots.mkdir(exist_ok=True)
+                shot(str(shots / (time.strftime("%H%M%S_") + "walk_conversation.png")), 1)
+                fx0, fy0, fs = frame()
+                step("a conversation opened on the way (%d replies, at game %s)" % (
+                    len(rs), [(round((x - fx0) / fs), round((y - fy0) / fs)) for x, y in rs]))
+                if not on_conversation:
+                    return False
+                on_conversation(rs)
+                break
+    raise RuntimeError("did not reach %s in %d steps" % (name, steps))
+
+
 # ---------------------------------------------------------------- conversations
 def _orange(r, g, b):
     return r > 170 and 70 < g < 170 and b < 90
@@ -636,6 +678,24 @@ def replies(img=None):
                 cur = [y, y, list(xs)]
                 rows.append(cur)
     rows = [r for r in rows if 3 * s <= r[1] - r[0] <= 60 * s and lo <= min(r[2]) <= hi]
+
+    def boxed(r):
+        """A reply sits in a box whose faint left border runs down game x ~446 (mean brightness ~46 against ~10);
+        the combat log indents its wrapped lines to the same place, but draws no box."""
+        bx0, _ = at(443, 0)
+        bx1, _ = at(449, 0)
+        ya, yb = max(r[0] - int(2 * s), 0), min(r[1] + int(2 * s), h - 1)
+        best = 0
+        for x in range(bx0, bx1 + 1):
+            col = [max(rgb[(y * w + x) * 3:(y * w + x) * 3 + 3]) for y in range(ya, yb)]
+            best = max(best, sum(col) / max(len(col), 1))
+        return best >= 28
+    def icon_strip(r):
+        """The panel's icon strip (hand, bulb, map...) starts near the reply indent too and its frame passes for a box
+        border, but its icons sit in bronze-gold frames: 37 gold pixels in its band against none in a reply's."""
+        return sum(1 for y in range(r[0], r[1] + 1) for x in range(x0, x1, 2)
+                   if _gold(*rgb[(y * w + x) * 3:(y * w + x) * 3 + 3])) >= 12
+    rows = [r for r in rows if boxed(r) and not icon_strip(r)]
     return [((min(r[2]) + max(r[2])) // 2, (r[0] + r[1]) // 2) for r in rows]
 
 
