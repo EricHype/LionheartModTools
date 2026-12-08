@@ -64,6 +64,10 @@ class Cond:
     text: str
 
 
+def _negates(a, b):
+    return a.text == "not (%s)" % b.text or b.text == "not (%s)" % a.text
+
+
 def AND(a, b):
     if a is False or b is False:
         return False
@@ -71,6 +75,10 @@ def AND(a, b):
         return b
     if b is True:
         return a
+    if a == b:
+        return a
+    if _negates(a, b):
+        return False
     return Cond("%s and %s" % (a.text, b.text))
 
 
@@ -81,6 +89,10 @@ def OR(a, b):
         return b
     if b is False:
         return a
+    if a == b:
+        return a
+    if _negates(a, b):
+        return True
     return Cond("(%s or %s)" % (a.text, b.text))
 
 
@@ -640,7 +652,7 @@ def offer(game: Game, node: dtf.Node, state: State) -> list[Offered]:
         if blk:
             fx.run(block_node(blk, r._get("Custom Action")), apply=False)
         idx = None
-        if gate is True:
+        if gate is True and r.text.strip():      # a blank reply draws no row, so it takes no number
             n += 1
             idx = n
         out.append(Offered(r, gate, fx.lines, idx))
@@ -682,6 +694,16 @@ def show(game, tree, node, state, out=print):
 
 
 def pick(offered: list[Offered], want: str) -> Offered:
+    if want.lower() == "auto":
+        # a blank reply carrying Is Default Reply advances on its own; taken here as the first whose gate holds,
+        # in file order (an earlier undecided one could be the one taken, so that refuses rather than guesses)
+        for o in offered:
+            if o.reply.text.strip() or not o.reply.is_default or o.gate is False:
+                continue
+            if o.gate is not True:
+                raise SystemExit("auto-advance: the blank reply to %r is undecided (if %s)" % (o.reply.goto, o.gate.text))
+            return o
+        raise SystemExit("auto-advance: no blank default reply is shown here")
     if want.isdigit():
         hits = [o for o in offered if o.index == int(want)]
     else:
