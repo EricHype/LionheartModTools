@@ -391,7 +391,7 @@ class Evaluator:
         if c == "CExpressionAction":
             return self.truth(node.get("Expression"))
         if c in ("CUseCannedExpressionExpression", "CUseCannedExpression"):
-            ref = node.get("Canned Expression") or ""
+            ref = node.get("Canned Expression") or node.get("Canned Object") or ""
             obj = self.g.can_object(ref)
             return Cond("UNRESOLVED can %s" % ref) if obj is None else self.truth(obj)
         if c == "CSucceedAction":
@@ -497,11 +497,24 @@ class Effects:
         self.s = state
         self.ev = Evaluator(game, state)
         self.lines: list[str] = []
+        self.sure: list[bool] = []       # per line: does it certainly happen, or only under an undecided condition
+        self._cur = True
 
     def say(self, depth, text):
         self.lines.append("  " * depth + text)
+        self.sure.append(self._cur)
 
-    def run(self, node, depth=0, apply=True):
+    def run(self, node, depth=0, apply=True, sure=None):
+        """apply=False: described, not applied to this character's state (an undecided If, another map).
+        sure: does it certainly happen when the reply is taken -- False under an undecided If, but True for an action
+        sent into another map, which happens though it changes nothing here. Defaults to apply."""
+        prev, self._cur = self._cur, (apply if sure is None else sure) and self._cur
+        try:
+            self._run(node, depth, apply)
+        finally:
+            self._cur = prev
+
+    def _run(self, node, depth=0, apply=True):
         if node is None or isinstance(node, str):
             return
         c = node.type_name
@@ -513,23 +526,46 @@ class Effects:
             self.say(depth, "after %ss:" % (node.get("Delay") or "?"))
             self.run(node.get("Next Action"), depth + 1, apply)
         elif c in ("CIfAction", "CConditionalAction", "CIfExpressionAction"):
-            cond = self.ev.truth(node.get("If") or node.get("Condition") or node.get("Expression"))
-            then, els = node.get("Then"), node.get("Else")
+            # CIfAction: If/Then/Else. CIfExpressionAction: the condition is `If Expression`. CConditionalAction:
+            # runs `Try Action` as its condition, then `Succeed Action` or `Fail Action`. Reading only If/Then/Else
+            # made CIfExpressionAction always take Then and CConditionalAction vanish (found by the 0.99.x checks).
+            if c == "CConditionalAction":
+                cond = self.ev.truth(node.get("Try Action"))
+                then, els = node.get("Succeed Action"), node.get("Fail Action")
+            else:
+                cond = self.ev.truth(node.get("If Expression") if c == "CIfExpressionAction" else node.get("If"))
+                then, els = node.get("Then"), node.get("Else")
+            if isinstance(then, str):
+                then = None
+            if isinstance(els, str):
+                els = None
             if cond is True:
                 self.run(then, depth, apply)
             elif cond is False:
                 self.run(els, depth, apply)
             else:
                 self.say(depth, "if %s:" % cond.text)
+                a = len(self.lines)
                 self.run(then, depth + 1, False)
+                b = len(self.lines)
                 if els is not None:
                     self.say(depth, "else:")
                     self.run(els, depth + 1, False)
+                # an effect both branches have happens either way (Rakeb's buy opens the shop, restocked or not)
+                both = {x.strip() for x in self.lines[a:b]} & {x.strip() for x in self.lines[b + 1:]}
+                for i in range(a, len(self.lines)):
+                    if self.lines[i].strip() in both:
+                        self.sure[i] = self._cur
         elif c == "CUseCannedActionAction":
-            ref = node.get("Canned Action") or node.get("Canned Expression") or ""
-            obj = g.can_object(ref)
-            self.say(depth, "canned action %s" % ref)
+            ref = node.get("Canned Object") or node.get("Canned Action") or node.get("Canned Expression") or ""
+            obj = g.can_object(ref) if ref else None
+            self.say(depth, "canned action %s%s" % (ref.rsplit("/", 1)[-1] or "?", "" if obj is not None else "  (UNRESOLVED)"))
             self.run(obj, depth + 1, apply)
+        elif c == "CPrintCombatTextAction":
+            self.say(depth, "combat log: \"%s\"" % ((node.get("Text to print") or node.get("Text") or "").strip()))
+        elif c == "CDisplayDialogTreeAction":
+            self.say(depth, "opens %s / %s" % ((node.get("Dialog Tree File") or node.get("Dialog Tree") or "?").rsplit("/", 1)[-1],
+                                               (node.get("Node ID") or "").strip()))
         elif c == "CForEachPlayerAction":
             self.run(node.get("Action"), depth, apply)
         elif c == "CActivateQuestStateAction":
@@ -558,7 +594,8 @@ class Effects:
                     s.flags[one.lower()] = c == "CActivateAction"
         elif c == "CAddCharacterModifierToCharacterAction":
             for m in self.ev.field_nodes(node, "Modifiers"):
-                attr = m.get("Derived character attribute to modify") or m.get("Character Attribute") or "?"
+                attr = (m.get("Derived character attribute to modify") or m.get("Character attribute to modify")
+                        or m.get("Skill to modify") or m.get("Character Attribute") or "?")
                 amt = m.get("Modification Amount")
                 val = self.ev.num(amt) if isinstance(amt, rf.ResourceNode) else Unknown("?")
                 perm = (m.get("Modification is permanent") or "").strip()
@@ -567,8 +604,11 @@ class Effects:
                 self.say(depth, "%s += %s on %s%s" % (attr.rsplit("/", 1)[-1], val.name if isinstance(val, Unknown) else "%g" % val,
                                                      node.get("Character to modify") or "?", note))
                 if apply and not isinstance(val, Unknown) and not note:
+                    if base(attr) not in s.numbers and not s.closed:
+                        continue                 # unknown plus anything is still unknown; name the variable to decide it
                     cur = s.numbers.get(base(attr), 0)
-                    s.numbers[base(attr)] = cur + val
+                    # Allow Accumulation=0: the modifier does not stack, so a second write leaves one instance
+                    s.numbers[base(attr)] = cur + val if acc != "0" else max(cur, val)
         elif c == "CGiveExperiencePointsToAllPlayersAction":
             self.say(depth, "XP +%s (from '%s')" % (node.get("Experience Points To Add") or "?", (node.get("Get XP Frome") or "").strip()))
         elif c == "CGiveMoneyToAllPlayersAction":
@@ -593,12 +633,12 @@ class Effects:
             if apply and base(it) in s.items:
                 s.items[base(it)] = max(0, s.items[base(it)] - 1)
         elif c == "CGiveCharacterPerkAction":
-            for v in self.ev.values(node, "Perk") + self.ev.values(node, "Perk To Give"):
+            for v in self.ev.values(node, "Perk") + self.ev.values(node, "Perk To Give") + self.ev.values(node, "Perk to give"):
                 self.say(depth, "perk %s" % base(v))
                 if apply:
                     s.perks.add(base(v))
         elif c == "CGiveCharacterTraitAction":
-            for v in self.ev.values(node, "Trait") + self.ev.values(node, "Trait To Give"):
+            for v in self.ev.values(node, "Trait") + self.ev.values(node, "Trait To Give") + self.ev.values(node, "Trait to give"):
                 self.say(depth, "trait %s" % base(v))
                 if apply:
                     s.traits.add(base(v))
@@ -609,12 +649,14 @@ class Effects:
         elif c == "CDisplayMerchantWindowAction":
             self.say(depth, "opens the shop")
         elif c == "CSetCompanionAction":
-            self.say(depth, "companion: %s" % (node.get("Target Name") or node.get("Companion Name") or "?").strip())
+            self.say(depth, "companion joins: %s" % (node.get("Companion") or node.get("Target Name") or "?").strip())
+        elif c == "CReleaseCompanionAction":
+            self.say(depth, "companion leaves: %s" % (node.get("Companion To Release") or "?").strip())
         elif c == "CDisplayDialogBalloonAction":
             self.say(depth, "balloon: %s / %s" % ((node.get("Dialog Tree File") or "").rsplit("/", 1)[-1], node.get("Node ID") or ""))
         elif c == "COtherMapAction":
             self.say(depth, "in map %s:" % (node.get("Other Map Name") or "?"))
-            self.run(node.get("Action"), depth + 1, False)
+            self.run(node.get("Action"), depth + 1, False, sure=True)     # happens, but not to this map's state
         elif c in ("CTeleportAction", "CRelocateAction"):
             self.say(depth, "teleport to %s / %s" % (node.get("New Map Name") or "", node.get("New Location") or ""))
         elif c == "CSetQuestSatusToFailedAction":
@@ -639,6 +681,7 @@ class Offered:
     reply: dtf.Reply
     gate: object            # True / False / Cond
     effects: list
+    sure: list              # per effect line: True when it certainly happens if this reply is taken
     index: int | None       # 1-based among the replies shown, None if hidden or undecided
 
 
@@ -650,12 +693,12 @@ def offer(game: Game, node: dtf.Node, state: State) -> list[Offered]:
         fx = Effects(game, state.copy())
         blk = r.block_for("Custom Action")
         if blk:
-            fx.run(block_node(blk, r._get("Custom Action")), apply=False)
+            fx.run(block_node(blk, r._get("Custom Action")), apply=True)     # on a copy: only to know what is certain
         idx = None
         if gate is True and r.text.strip():      # a blank reply draws no row, so it takes no number
             n += 1
             idx = n
-        out.append(Offered(r, gate, fx.lines, idx))
+        out.append(Offered(r, gate, fx.lines, fx.sure, idx))
     return out
 
 
@@ -676,7 +719,7 @@ def show(game, tree, node, state, out=print):
     for o in offered:
         r = o.reply
         if o.gate is True:
-            tag = "%2d." % o.index
+            tag = "%2d." % o.index if o.index else " > "     # a shown blank reply draws no row
         elif o.gate is False:
             tag = " --"
         else:
@@ -721,7 +764,7 @@ def main(argv=None):
     ap.add_argument("root", help="the mod's files folder (the one holding Resources/)")
     ap.add_argument("tree", help="any unique part of the DialogTree's path")
     ap.add_argument("--node", help="node to start at (default: the tree's first node)")
-    ap.add_argument("--set", nargs="*", default=[], dest="facts", help="facts about the character")
+    ap.add_argument("--set", nargs="*", default=[], dest="facts", action="extend", help="facts about the character")
     ap.add_argument("--fresh", action="store_true", help="anything not given is a new character's default")
     ap.add_argument("--choose", nargs="*", default=[], help="replies to take, by number offered or text")
     ap.add_argument("--vanilla", help="data.dat (default: lhcheck's)")

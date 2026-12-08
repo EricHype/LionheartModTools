@@ -82,7 +82,18 @@ TREE = CR.join(
                     "Derived character attribute to modify=Derived Character Attributes/Game Scripting Variables/Asked Twice",
                     "Modification Amount=CConstant", "{", "Constant Value=1", "}", "Modification amount is a percent=0",
                     "Allow Accumulation=0", "Modification is permanent=1", "OPTIONAL Duration=0", "Modifier Description=", "}", "}", "}"])
+    + [SEP, "Node ID=4 classes", "Text=Three field names the walker once misread.", "Should Have Voiceover=0"]
+    + reply("Conditional.", "", action=["CConditionalAction", "{", "Try Action=CCheckExistenceAction", "{", "Name To Check For=Fixt door open",
+                                         "Desired Minimum Count=1", "}", "Succeed Action=CActivateAction", "{", "Target Name=Fixt went through", "}",
+                                         "Fail Action=CActivateAction", "{", "Target Name=Fixt stayed out", "}", "}"])
+    + reply("If expression.", "", action=["CIfExpressionAction", "{", "If Expression=CIsGender", "{", "Acceptable Genders=Array", "{",
+                                          "Item Count=1", "Acceptable Gender=Female", "}", "}", "Then=CActivateAction", "{", "Target Name=Fixt she", "}",
+                                          "Else=CActivateAction", "{", "Target Name=Fixt he", "}", "}"])
+    + reply("Canned.", "", action=["CUseCannedActionAction", "{", "Canned Object=Levels/Test/Give Ring", "}"])
     + ["}"]) + CR
+
+GIVE_RING = CR.join(["CCannedObject", "{", "\tObject=CActionGiveStandardInventoryItem", "\t{", "\t\tWho to give to=$instigator",
+                     "\t\tInventory Item To Give=Inventory/Quest Items/Ring", "\t}", "\tUse=Shared Global Instance", "}"]) + CR
 
 
 class Walker(unittest.TestCase):
@@ -99,6 +110,7 @@ class Walker(unittest.TestCase):
             z.writestr("Resources/Dialog/Requirements/Male IS.can", MALE)
             z.writestr("Resources/Levels/Test/Dialog/Requirements/Empty gate.can", EMPTY)
             z.writestr("Resources/" + QPATH + ".Quest.txt", QUEST)
+            z.writestr("Resources/Levels/Test/Give Ring.can", GIVE_RING)
         (d / "Lionheart.exe").write_bytes(b"")
         cls.game = dw.Game(mod, vanilla=van)
         cls.tree = cls.game.tree("Tester")
@@ -163,6 +175,28 @@ class Walker(unittest.TestCase):
         lines = dw.apply_reply(self.game, o["Where was it again?"].reply, s)
         self.assertTrue(any("never records" in l for l in lines))
         self.assertNotIn("asked twice", s.numbers)
+
+    def effects(self, text, facts):
+        o, s = self.offered(facts, node="4 classes")
+        lines = dw.apply_reply(self.game, o[text].reply, s)
+        return lines, s
+
+    def test_conditional_action_reads_try_succeed_fail(self):
+        _, s = self.effects("Conditional.", ["flag:Fixt door open"])
+        self.assertIs(s.flags.get("fixt went through"), True)
+        self.assertNotIn("fixt stayed out", s.flags)
+        _, s = self.effects("Conditional.", ["noflag:Fixt door open"])
+        self.assertIs(s.flags.get("fixt stayed out"), True)
+
+    def test_if_expression_action_reads_its_condition(self):
+        _, s = self.effects("If expression.", ["gender=Male"])
+        self.assertIs(s.flags.get("fixt he"), True)
+        self.assertNotIn("fixt she", s.flags)
+
+    def test_a_canned_object_is_followed(self):
+        lines, s = self.effects("Canned.", [])
+        self.assertEqual(s.items.get("ring"), 1)
+        self.assertFalse(any("UNRESOLVED" in l for l in lines))
 
     def test_cli_walk(self):
         out = io.StringIO()
