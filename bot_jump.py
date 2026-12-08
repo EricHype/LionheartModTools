@@ -60,7 +60,7 @@ def jump_to(map_name, spawn, companion="Fang"):
     steps = path_to(map_name, spawn)
     b.walk_to(companion)                      # a companion can be anywhere on the map
     b.save()
-    b.click_entity(companion, lift=10)
+    b.click_entity(companion, lift=10 if companion == "Fang" else 30)   # Fang is a bear
     b.wait(5)
     capture_text("companion_menu")
     b.choose(1)                                   # [TEST KIT] Open the playtest menu.

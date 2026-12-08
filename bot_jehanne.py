@@ -17,7 +17,8 @@ from bot_jump import jump_to, HERE
 
 FIXT = HERE.parent / "LionheartFixt" / "files" / "Resources/Levels/4 Crypt/Dialog/JoanofArc.DialogTree"
 P = HERE / "playbot_shots"
-SAVE = "magicweapons3"
+COMPANION = "Distressed Sailor"
+SAVE = "beforesewer"            # no faction, no title, Fernand recruited (magicweapons3's Fang is still the cub)
 # kit "Factions and titles" options: 1 Templar, 2 Inquisitor, 3 Saladin, 4 Wielder, 5 Necromancer, 6 Khan's Champion
 CASES = {"none": (), "templar": (1,), "wielder": (4,), "darkwielder": (4, 5), "horde": (6,), "necromancer": (5,)}
 STATE = {"none": set(), "templar": {"Templar"}, "wielder": {"Wielder"}, "darkwielder": {"Wielder", "Necromancer"},
@@ -77,9 +78,9 @@ def main(case):
         assert want == got, "loaded the wrong save: in %s, %s was saved in %s" % (got, SAVE, want)
         b.step("loaded %s (%s)" % (SAVE, got))
         if CASES[case]:
-            assert b.walk_to("Fang"), "stopped on the way to Fang"   # a companion can be anywhere on the map
+            assert b.walk_to(COMPANION), "stopped on the way to " + COMPANION   # a companion can be anywhere on the map
             b.save()
-            b.click_entity("Fang", lift=10)
+            b.click_entity(COMPANION, lift=30)
             b.wait(5)
             b.choose(1)                           # [TEST KIT] Open the playtest menu.
             b.choose(6)                           # Character setup.
@@ -90,11 +91,12 @@ def main(case):
             b.choose(7)                           # Back, to Character setup
             b.choose(7)                           # Back, to the menu
             b.choose(len(b.replies()))            # Nothing more. (Escape does not close a conversation)
-        jump_to("4 Crypt/7 Doomed Plateau", "From Misc Crypt 4")
+        jump_to("4 Crypt/7 Doomed Plateau", "From Misc Crypt 4", companion=COMPANION)
         rs = b.replies()
         if rs:
             answer_herald(rs)
-        b.walk_to("Joan of Arc", on_conversation=answer_herald, near=150)
+        b.walk_to("Joan of Arc", on_conversation=answer_herald, near=150,
+                  spawns_at=(3634, 3278))   # "Joan of Arc Generator": she exists once the player comes near
         b.save()
         b.click_entity("Joan of Arc", lift=30)
         b.wait(6)

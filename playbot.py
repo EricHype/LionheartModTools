@@ -337,22 +337,33 @@ def main_menu(tries=8):
 
 def main_menu_once():
     """Screen centres of the main menu's six items, top to bottom. The menu moves with its random background, so it is
-    found under the logo, the first large gold band at the top, and scanned only in the logo's column."""
+    found under the logo and scanned only in the logo's column. The logo is a large gold band, but so can be a warm
+    orange sky, so each large band is tried in turn and the first with evenly spaced items under it wins."""
+    move(*at(790, 590))                        # the pointer beside the logo stretches its band (16:56 failure)
+    wait(0.1)
     img = grab()
+    w, h, rgb = img
     left, _ = at(0, 0)
     right, _ = at(800, 0)
-    logo = [b for b in gold_bands(left, right, 0, at(0, 470)[1], img) if b[4] > 300][0]   # some slideshows put it low
-    cx = (logo[2] + logo[3]) // 2
-    span = int(86 * frame()[2])
-    items = [b for b in gold_bands(cx - span, cx + span, logo[1] + 30, min(logo[1] + int(260 * frame()[2]), screen_size()[1] - 1), img)
-             if 20 <= b[1] - b[0] <= 70]
-    # a busy background can swallow an item or two, but the items are evenly spaced and Start Game is always found
-    # first under the logo, so the six are laid out from the first and the smallest step between found ones
-    ys = [(b[0] + b[1]) // 2 for b in items]
-    assert len(ys) >= 3, items
-    step = min(y2 - y1 for y1, y2 in zip(ys, ys[1:]))
-    assert 60 * frame()[2] / 2.667 <= step <= 95 * frame()[2] / 2.667, (step, items)
-    return [(cx, ys[0] + i * step) for i in range(6)]
+    s = frame()[2]
+    span = int(86 * s)
+    tried = []
+    for logo in [b for b in gold_bands(left, right, 0, at(0, 470)[1], img) if b[4] > 300]:   # some slideshows put it low
+        xs = sorted(x for y in range(logo[0], logo[1] + 1) for x in range(left, right, 2)
+                    if _gold(*rgb[(y * w + x) * 3:(y * w + x) * 3 + 3]))
+        cx = xs[len(xs) // 2]                      # the median: a stray gold pixel cannot drag it like the extent
+        items = [b for b in gold_bands(cx - span, cx + span, logo[1] + 30, min(logo[1] + int(260 * s), screen_size()[1] - 1), img)
+                 if 20 * s / 2.667 <= b[1] - b[0] <= 70 * s / 2.667]
+        # a busy background can swallow an item or two, but the items are evenly spaced and Start Game is always found
+        # first under the logo, so the six are laid out from the first and the smallest step between found ones
+        ys = [(b[0] + b[1]) // 2 for b in items]
+        tried.append((logo, len(ys)))
+        if len(ys) < 3:
+            continue
+        step = min(y2 - y1 for y1, y2 in zip(ys, ys[1:]))
+        if 60 * s / 2.667 <= step <= 95 * s / 2.667:
+            return [(cx, ys[0] + i * step) for i in range(6)]
+    raise AssertionError("no logo with a menu under it: %s" % tried)
 
 
 def load_panel_open():
@@ -581,7 +592,7 @@ def find_quicksave_key(candidates=("F5", "F6", "F8", "F2", "F3", "F4")):
 SCROLL = 440      # world units a second while the cursor rests on a screen edge (measured: 1108 in 2.5 s)
 
 
-def centre_on_player(tries=4):
+def centre_on_player(tries=4, verify=True):
     """The camera does not follow the player; it moves only by edge scrolling. Save, see where the player is in the
     view, rest the cursor on the edge toward them for as long as the distance needs, and repeat until they are near the
     middle. Leaves BOT_SAVE describing the final view."""
@@ -603,23 +614,32 @@ def centre_on_player(tries=4):
             wait(abs(dy) / SCROLL)
         move(int(x0 + 400 * s), int(300 * s))
         wait(0.3)
+        if not verify:                # one save a step: trust the scroll, the next step's save checks it
+            return 400, 220
     raise RuntimeError("could not centre the camera on the player")
 
 
-def walk_to(name, on_conversation=None, steps=30, near=120):
+def walk_to(name, on_conversation=None, steps=30, near=120, spawns_at=None):
     """Walk the player toward a named entity until it is on screen within `near` game pixels' reach of being
     clicked, re-reading positions from a save every step (the camera does not follow; centre_on_player brings it
     back). If a conversation opens on the way, `on_conversation(replies)` is called to answer it; without one the
-    walk stops and returns False. Returns True when the entity is in view."""
+    walk stops and returns False. Returns True when the entity is in view. spawns_at: the (x, y) of the generator that
+    creates the entity when the player comes near; the walk heads there until the entity exists."""
     for n in range(steps):
-        gx, gy = centre_on_player()
+        gx, gy = centre_on_player(verify=False)
         ents, cam = entities(BOT_SAVE), view()
-        if name not in ents:
+        if (gx, gy) == (400, 220):    # the camera was scrolled after that save: it now sits on the player
+            me = player(BOT_SAVE)
+            cam = (me[0] - 400, me[1] - 220)
+        if name in ents:
+            tx, ty, _ = ents[name][0]
+        elif spawns_at:
+            tx, ty = spawns_at
+        else:
             raise RuntimeError("%s is not on this map" % name)
-        tx, ty, _ = ents[name][0]
         ex, ey = tx - cam[0], ty - cam[1]
         dist = ((ex - gx) ** 2 + (ey - gy) ** 2) ** 0.5
-        if 40 <= ex <= 760 and 40 <= ey <= 420 and dist <= near * 3:
+        if name in ents and 40 <= ex <= 760 and 40 <= ey <= 420 and dist <= near * 3:
             return True
         k = min(1.0, 330 / max(dist, 1))
         cx, cy = gx + (ex - gx) * k, gy + (ey - gy) * k
