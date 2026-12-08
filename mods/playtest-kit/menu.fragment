@@ -988,6 +988,10 @@ Expression Context=$Instigator
 }
 
 Requirement=!None
+Reply Text=Factions and titles.
+Go to node ID=9160 factions
+
+Requirement=!None
 Reply Text=Make me able to survive out there. (the developers' own level-10 package)
 Go to node ID=9003 character
 Custom Action=CUseCannedActionAction
@@ -1023,6 +1027,136 @@ Requirement=!None
 Reply Text=Back.
 Go to node ID=9000 playtest menu
 
+------------------------------------------------------------
+Node ID=9160 factions
+Text=Whose side shall you be on? (each adds to whatever you already are; load a fresh save between tests)
+Should Have Voiceover=0
+
+Requirement=!None
+Reply Text=Make me a Knight Templar. (Templar rank 1)
+Go to node ID=9160 factions
+Custom Action=CAddCharacterModifierToCharacterAction
+{
+Modifier Description=Playtest kit: faction
+Modification is permanent=0
+Character to modify=$Instigator
+Modifiers=Array
+{
+Item Count=1
+Modifier=CCharacterModifierDerivedAttribute
+{
+Modification Amount=CConstant
+{
+Constant Value=1
+}
+Modification amount is a percent=0
+Allow Accumulation=1
+Derived character attribute to modify=Derived Character Attributes/Uber Perks/Templar Rank
+}
+}
+OPTIONAL Duration=
+Expression Context=$Instigator
+}
+
+Requirement=!None
+Reply Text=Make me an Inquisitor. (Inquisition rank 1)
+Go to node ID=9160 factions
+Custom Action=CAddCharacterModifierToCharacterAction
+{
+Modifier Description=Playtest kit: faction
+Modification is permanent=0
+Character to modify=$Instigator
+Modifiers=Array
+{
+Item Count=1
+Modifier=CCharacterModifierDerivedAttribute
+{
+Modification Amount=CConstant
+{
+Constant Value=1
+}
+Modification amount is a percent=0
+Allow Accumulation=1
+Derived character attribute to modify=Derived Character Attributes/Uber Perks/Inquisition Rank
+}
+}
+OPTIONAL Duration=
+Expression Context=$Instigator
+}
+
+Requirement=!None
+Reply Text=Make me a Knight of Saladin. (Saladin rank 1)
+Go to node ID=9160 factions
+Custom Action=CAddCharacterModifierToCharacterAction
+{
+Modifier Description=Playtest kit: faction
+Modification is permanent=0
+Character to modify=$Instigator
+Modifiers=Array
+{
+Item Count=1
+Modifier=CCharacterModifierDerivedAttribute
+{
+Modification Amount=CConstant
+{
+Constant Value=1
+}
+Modification amount is a percent=0
+Allow Accumulation=1
+Derived character attribute to modify=Derived Character Attributes/Uber Perks/Saladin Rank
+}
+}
+OPTIONAL Duration=
+Expression Context=$Instigator
+}
+
+Requirement=!None
+Reply Text=Make me a Wielder. (Wielder rank 1)
+Go to node ID=9160 factions
+Custom Action=CAddCharacterModifierToCharacterAction
+{
+Modifier Description=Playtest kit: faction
+Modification is permanent=0
+Character to modify=$Instigator
+Modifiers=Array
+{
+Item Count=1
+Modifier=CCharacterModifierDerivedAttribute
+{
+Modification Amount=CConstant
+{
+Constant Value=1
+}
+Modification amount is a percent=0
+Allow Accumulation=1
+Derived character attribute to modify=Derived Character Attributes/Uber Perks/Wielder Rank
+}
+}
+OPTIONAL Duration=
+Expression Context=$Instigator
+}
+
+Requirement=!None
+Reply Text=Give me the Necromancer title. (with a Wielder rank: a Dark Wielder)
+Go to node ID=9160 factions
+Custom Action=CGiveCharacterPerkAction
+{
+Character to give perk to=$Instigator
+Perk to give=Perks/!Event Title Perks/Necromancer
+}
+
+Requirement=!None
+Reply Text=Make me the Khan's Champion. (counts as the Goblin Horde)
+Go to node ID=9160 factions
+Custom Action=CGiveCharacterPerkAction
+{
+Character to give perk to=$Instigator
+Perk to give=Perks/!Event Title Perks/Goblin Champion
+}
+
+Requirement=!None
+Reply Text=Back.
+Go to node ID=9003 character
 ------------------------------------------------------------
 Node ID=9004 travel
 Text=Where to?
