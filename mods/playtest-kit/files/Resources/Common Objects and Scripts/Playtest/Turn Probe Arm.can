@@ -1,0 +1,4433 @@
+CCannedObject
+{
+	Object=CMultipleActionsAction
+	{
+		Action=Array
+		{
+			Item Count=17
+			Action=CIfAction
+			{
+				If=CCheckExistenceAction
+				{
+					Name To Check For=Bishop Diego
+					Desired Minimum Count=1
+				}
+				Then=CIfExpressionAction
+				{
+					If Expression=CIsEqualTo
+					{
+						Operand1=CVariableDerivedCharacterAttribute
+						{
+							Character Attribute=Derived Character Attributes/Game Scripting Variables/Fixt Probe Armed
+						}
+						Operator=
+						Operand2=CConstant
+						{
+							Constant Value=0
+						}
+					}
+					Character to get attributes from=Bishop Diego
+					Then=CMultipleActionsAction
+					{
+						Action=Array
+						{
+							Item Count=3
+							Action=CAddAIAction
+							{
+								Target Name=Bishop Diego
+								AI=CHandleMessageAI
+								{
+									Marked For Deletion=0
+									Publisher=
+									Message To Handle=GoToCombat
+									Action=CMultipleActionsAction
+									{
+										Action=Array
+										{
+											Item Count=2
+											Action=CPrintCombatTextAction
+											{
+												Text to print=[PROBE] Bishop Diego was sent into combat.
+												Character to show text to=Player1
+												Emphasize=1
+												Suppress Duplicates=0
+											}
+											Action=CAddCharacterModifierToCharacterAction
+											{
+												Modifier Description=
+												Modification is permanent=0
+												Character to modify=Player1
+												Modifiers=Array
+												{
+													Item Count=1
+													Modifier=CCharacterModifierDerivedAttribute
+													{
+														Modification Amount=CConstant
+														{
+															Constant Value=1
+														}
+														Modification amount is a percent=0
+														Allow Accumulation=1
+														Derived character attribute to modify=Derived Character Attributes/Game Scripting Variables/Fixt Probe GoToCombat
+													}
+												}
+												OPTIONAL Duration=
+												Expression Context=Player1
+											}
+										}
+									}
+								}
+								Delay Between Adds=0
+							}
+							Action=CAddAIAction
+							{
+								Target Name=Bishop Diego
+								AI=CRepeatTimerTriggerAI
+								{
+									Marked For Deletion=0
+									Publisher=
+									Action=CIfExpressionAction
+									{
+										If Expression=CIsEqualTo
+										{
+											Operand1=CVariableDerivedCharacterAttribute
+											{
+												Character Attribute=Derived Character Attributes/Game Scripting Variables/Fixt Probe Reported
+											}
+											Operator=
+											Operand2=CConstant
+											{
+												Constant Value=0
+											}
+										}
+										Character to get attributes from=Bishop Diego
+										Then=CMultipleActionsAction
+										{
+											Action=Array
+											{
+												Item Count=2
+												Action=CConditionalAction
+												{
+													Try Action=CCheckCategoryAction
+													{
+														Target Name=Bishop Diego
+														Category to check for=Enemy
+													}
+													Succeed Action=CMultipleActionsAction
+													{
+														Action=Array
+														{
+															Item Count=3
+															Action=CPrintCombatTextAction
+															{
+																Text to print=[PROBE] Bishop Diego is now counted as an enemy.
+																Character to show text to=Player1
+																Emphasize=1
+																Suppress Duplicates=0
+															}
+															Action=CAddCharacterModifierToCharacterAction
+															{
+																Modifier Description=
+																Modification is permanent=0
+																Character to modify=Player1
+																Modifiers=Array
+																{
+																	Item Count=1
+																	Modifier=CCharacterModifierDerivedAttribute
+																	{
+																		Modification Amount=CConstant
+																		{
+																			Constant Value=1
+																		}
+																		Modification amount is a percent=0
+																		Allow Accumulation=1
+																		Derived character attribute to modify=Derived Character Attributes/Game Scripting Variables/Fixt Probe Enemy
+																	}
+																}
+																OPTIONAL Duration=
+																Expression Context=Player1
+															}
+															Action=CAddCharacterModifierToCharacterAction
+															{
+																Modifier Description=
+																Modification is permanent=0
+																Character to modify=Bishop Diego
+																Modifiers=Array
+																{
+																	Item Count=1
+																	Modifier=CCharacterModifierDerivedAttribute
+																	{
+																		Modification Amount=CConstant
+																		{
+																			Constant Value=1
+																		}
+																		Modification amount is a percent=0
+																		Allow Accumulation=1
+																		Derived character attribute to modify=Derived Character Attributes/Game Scripting Variables/Fixt Probe Reported
+																	}
+																}
+																OPTIONAL Duration=
+																Expression Context=Bishop Diego
+															}
+														}
+													}
+													Fail Action=
+													Return failure if the TryAction failes=0
+												}
+												Action=CConditionalAction
+												{
+													Try Action=CCheckCategoryAction
+													{
+														Target Name=Bishop Diego
+														Category to check for=Companion,Player Friend
+													}
+													Succeed Action=
+													Fail Action=CMultipleActionsAction
+													{
+														Action=Array
+														{
+															Item Count=3
+															Action=CPrintCombatTextAction
+															{
+																Text to print=[PROBE] Bishop Diego has left the party.
+																Character to show text to=Player1
+																Emphasize=1
+																Suppress Duplicates=0
+															}
+															Action=CAddCharacterModifierToCharacterAction
+															{
+																Modifier Description=
+																Modification is permanent=0
+																Character to modify=Player1
+																Modifiers=Array
+																{
+																	Item Count=1
+																	Modifier=CCharacterModifierDerivedAttribute
+																	{
+																		Modification Amount=CConstant
+																		{
+																			Constant Value=1
+																		}
+																		Modification amount is a percent=0
+																		Allow Accumulation=1
+																		Derived character attribute to modify=Derived Character Attributes/Game Scripting Variables/Fixt Probe Left
+																	}
+																}
+																OPTIONAL Duration=
+																Expression Context=Player1
+															}
+															Action=CAddCharacterModifierToCharacterAction
+															{
+																Modifier Description=
+																Modification is permanent=0
+																Character to modify=Bishop Diego
+																Modifiers=Array
+																{
+																	Item Count=1
+																	Modifier=CCharacterModifierDerivedAttribute
+																	{
+																		Modification Amount=CConstant
+																		{
+																			Constant Value=1
+																		}
+																		Modification amount is a percent=0
+																		Allow Accumulation=1
+																		Derived character attribute to modify=Derived Character Attributes/Game Scripting Variables/Fixt Probe Reported
+																	}
+																}
+																OPTIONAL Duration=
+																Expression Context=Bishop Diego
+															}
+														}
+													}
+													Return failure if the TryAction failes=0
+												}
+											}
+										}
+										Else=
+									}
+									Delay Between Actions=1
+									Plus or Minus=0
+									Seconds Till Next Execute=1
+								}
+								Delay Between Adds=0
+							}
+							Action=CAddCharacterModifierToCharacterAction
+							{
+								Modifier Description=
+								Modification is permanent=0
+								Character to modify=Bishop Diego
+								Modifiers=Array
+								{
+									Item Count=1
+									Modifier=CCharacterModifierDerivedAttribute
+									{
+										Modification Amount=CConstant
+										{
+											Constant Value=1
+										}
+										Modification amount is a percent=0
+										Allow Accumulation=1
+										Derived character attribute to modify=Derived Character Attributes/Game Scripting Variables/Fixt Probe Armed
+									}
+								}
+								OPTIONAL Duration=
+								Expression Context=Bishop Diego
+							}
+						}
+					}
+					Else=
+				}
+				Else=
+				Return failure if the If failes=0
+			}
+			Action=CIfAction
+			{
+				If=CCheckExistenceAction
+				{
+					Name To Check For=Cervantes
+					Desired Minimum Count=1
+				}
+				Then=CIfExpressionAction
+				{
+					If Expression=CIsEqualTo
+					{
+						Operand1=CVariableDerivedCharacterAttribute
+						{
+							Character Attribute=Derived Character Attributes/Game Scripting Variables/Fixt Probe Armed
+						}
+						Operator=
+						Operand2=CConstant
+						{
+							Constant Value=0
+						}
+					}
+					Character to get attributes from=Cervantes
+					Then=CMultipleActionsAction
+					{
+						Action=Array
+						{
+							Item Count=3
+							Action=CAddAIAction
+							{
+								Target Name=Cervantes
+								AI=CHandleMessageAI
+								{
+									Marked For Deletion=0
+									Publisher=
+									Message To Handle=GoToCombat
+									Action=CMultipleActionsAction
+									{
+										Action=Array
+										{
+											Item Count=2
+											Action=CPrintCombatTextAction
+											{
+												Text to print=[PROBE] Cervantes was sent into combat.
+												Character to show text to=Player1
+												Emphasize=1
+												Suppress Duplicates=0
+											}
+											Action=CAddCharacterModifierToCharacterAction
+											{
+												Modifier Description=
+												Modification is permanent=0
+												Character to modify=Player1
+												Modifiers=Array
+												{
+													Item Count=1
+													Modifier=CCharacterModifierDerivedAttribute
+													{
+														Modification Amount=CConstant
+														{
+															Constant Value=2
+														}
+														Modification amount is a percent=0
+														Allow Accumulation=1
+														Derived character attribute to modify=Derived Character Attributes/Game Scripting Variables/Fixt Probe GoToCombat
+													}
+												}
+												OPTIONAL Duration=
+												Expression Context=Player1
+											}
+										}
+									}
+								}
+								Delay Between Adds=0
+							}
+							Action=CAddAIAction
+							{
+								Target Name=Cervantes
+								AI=CRepeatTimerTriggerAI
+								{
+									Marked For Deletion=0
+									Publisher=
+									Action=CIfExpressionAction
+									{
+										If Expression=CIsEqualTo
+										{
+											Operand1=CVariableDerivedCharacterAttribute
+											{
+												Character Attribute=Derived Character Attributes/Game Scripting Variables/Fixt Probe Reported
+											}
+											Operator=
+											Operand2=CConstant
+											{
+												Constant Value=0
+											}
+										}
+										Character to get attributes from=Cervantes
+										Then=CMultipleActionsAction
+										{
+											Action=Array
+											{
+												Item Count=2
+												Action=CConditionalAction
+												{
+													Try Action=CCheckCategoryAction
+													{
+														Target Name=Cervantes
+														Category to check for=Enemy
+													}
+													Succeed Action=CMultipleActionsAction
+													{
+														Action=Array
+														{
+															Item Count=3
+															Action=CPrintCombatTextAction
+															{
+																Text to print=[PROBE] Cervantes is now counted as an enemy.
+																Character to show text to=Player1
+																Emphasize=1
+																Suppress Duplicates=0
+															}
+															Action=CAddCharacterModifierToCharacterAction
+															{
+																Modifier Description=
+																Modification is permanent=0
+																Character to modify=Player1
+																Modifiers=Array
+																{
+																	Item Count=1
+																	Modifier=CCharacterModifierDerivedAttribute
+																	{
+																		Modification Amount=CConstant
+																		{
+																			Constant Value=2
+																		}
+																		Modification amount is a percent=0
+																		Allow Accumulation=1
+																		Derived character attribute to modify=Derived Character Attributes/Game Scripting Variables/Fixt Probe Enemy
+																	}
+																}
+																OPTIONAL Duration=
+																Expression Context=Player1
+															}
+															Action=CAddCharacterModifierToCharacterAction
+															{
+																Modifier Description=
+																Modification is permanent=0
+																Character to modify=Cervantes
+																Modifiers=Array
+																{
+																	Item Count=1
+																	Modifier=CCharacterModifierDerivedAttribute
+																	{
+																		Modification Amount=CConstant
+																		{
+																			Constant Value=1
+																		}
+																		Modification amount is a percent=0
+																		Allow Accumulation=1
+																		Derived character attribute to modify=Derived Character Attributes/Game Scripting Variables/Fixt Probe Reported
+																	}
+																}
+																OPTIONAL Duration=
+																Expression Context=Cervantes
+															}
+														}
+													}
+													Fail Action=
+													Return failure if the TryAction failes=0
+												}
+												Action=CConditionalAction
+												{
+													Try Action=CCheckCategoryAction
+													{
+														Target Name=Cervantes
+														Category to check for=Companion,Player Friend
+													}
+													Succeed Action=
+													Fail Action=CMultipleActionsAction
+													{
+														Action=Array
+														{
+															Item Count=3
+															Action=CPrintCombatTextAction
+															{
+																Text to print=[PROBE] Cervantes has left the party.
+																Character to show text to=Player1
+																Emphasize=1
+																Suppress Duplicates=0
+															}
+															Action=CAddCharacterModifierToCharacterAction
+															{
+																Modifier Description=
+																Modification is permanent=0
+																Character to modify=Player1
+																Modifiers=Array
+																{
+																	Item Count=1
+																	Modifier=CCharacterModifierDerivedAttribute
+																	{
+																		Modification Amount=CConstant
+																		{
+																			Constant Value=2
+																		}
+																		Modification amount is a percent=0
+																		Allow Accumulation=1
+																		Derived character attribute to modify=Derived Character Attributes/Game Scripting Variables/Fixt Probe Left
+																	}
+																}
+																OPTIONAL Duration=
+																Expression Context=Player1
+															}
+															Action=CAddCharacterModifierToCharacterAction
+															{
+																Modifier Description=
+																Modification is permanent=0
+																Character to modify=Cervantes
+																Modifiers=Array
+																{
+																	Item Count=1
+																	Modifier=CCharacterModifierDerivedAttribute
+																	{
+																		Modification Amount=CConstant
+																		{
+																			Constant Value=1
+																		}
+																		Modification amount is a percent=0
+																		Allow Accumulation=1
+																		Derived character attribute to modify=Derived Character Attributes/Game Scripting Variables/Fixt Probe Reported
+																	}
+																}
+																OPTIONAL Duration=
+																Expression Context=Cervantes
+															}
+														}
+													}
+													Return failure if the TryAction failes=0
+												}
+											}
+										}
+										Else=
+									}
+									Delay Between Actions=1
+									Plus or Minus=0
+									Seconds Till Next Execute=1
+								}
+								Delay Between Adds=0
+							}
+							Action=CAddCharacterModifierToCharacterAction
+							{
+								Modifier Description=
+								Modification is permanent=0
+								Character to modify=Cervantes
+								Modifiers=Array
+								{
+									Item Count=1
+									Modifier=CCharacterModifierDerivedAttribute
+									{
+										Modification Amount=CConstant
+										{
+											Constant Value=1
+										}
+										Modification amount is a percent=0
+										Allow Accumulation=1
+										Derived character attribute to modify=Derived Character Attributes/Game Scripting Variables/Fixt Probe Armed
+									}
+								}
+								OPTIONAL Duration=
+								Expression Context=Cervantes
+							}
+						}
+					}
+					Else=
+				}
+				Else=
+				Return failure if the If failes=0
+			}
+			Action=CIfAction
+			{
+				If=CCheckExistenceAction
+				{
+					Name To Check For=Cortes
+					Desired Minimum Count=1
+				}
+				Then=CIfExpressionAction
+				{
+					If Expression=CIsEqualTo
+					{
+						Operand1=CVariableDerivedCharacterAttribute
+						{
+							Character Attribute=Derived Character Attributes/Game Scripting Variables/Fixt Probe Armed
+						}
+						Operator=
+						Operand2=CConstant
+						{
+							Constant Value=0
+						}
+					}
+					Character to get attributes from=Cortes
+					Then=CMultipleActionsAction
+					{
+						Action=Array
+						{
+							Item Count=3
+							Action=CAddAIAction
+							{
+								Target Name=Cortes
+								AI=CHandleMessageAI
+								{
+									Marked For Deletion=0
+									Publisher=
+									Message To Handle=GoToCombat
+									Action=CMultipleActionsAction
+									{
+										Action=Array
+										{
+											Item Count=2
+											Action=CPrintCombatTextAction
+											{
+												Text to print=[PROBE] Cortes was sent into combat.
+												Character to show text to=Player1
+												Emphasize=1
+												Suppress Duplicates=0
+											}
+											Action=CAddCharacterModifierToCharacterAction
+											{
+												Modifier Description=
+												Modification is permanent=0
+												Character to modify=Player1
+												Modifiers=Array
+												{
+													Item Count=1
+													Modifier=CCharacterModifierDerivedAttribute
+													{
+														Modification Amount=CConstant
+														{
+															Constant Value=4
+														}
+														Modification amount is a percent=0
+														Allow Accumulation=1
+														Derived character attribute to modify=Derived Character Attributes/Game Scripting Variables/Fixt Probe GoToCombat
+													}
+												}
+												OPTIONAL Duration=
+												Expression Context=Player1
+											}
+										}
+									}
+								}
+								Delay Between Adds=0
+							}
+							Action=CAddAIAction
+							{
+								Target Name=Cortes
+								AI=CRepeatTimerTriggerAI
+								{
+									Marked For Deletion=0
+									Publisher=
+									Action=CIfExpressionAction
+									{
+										If Expression=CIsEqualTo
+										{
+											Operand1=CVariableDerivedCharacterAttribute
+											{
+												Character Attribute=Derived Character Attributes/Game Scripting Variables/Fixt Probe Reported
+											}
+											Operator=
+											Operand2=CConstant
+											{
+												Constant Value=0
+											}
+										}
+										Character to get attributes from=Cortes
+										Then=CMultipleActionsAction
+										{
+											Action=Array
+											{
+												Item Count=2
+												Action=CConditionalAction
+												{
+													Try Action=CCheckCategoryAction
+													{
+														Target Name=Cortes
+														Category to check for=Enemy
+													}
+													Succeed Action=CMultipleActionsAction
+													{
+														Action=Array
+														{
+															Item Count=3
+															Action=CPrintCombatTextAction
+															{
+																Text to print=[PROBE] Cortes is now counted as an enemy.
+																Character to show text to=Player1
+																Emphasize=1
+																Suppress Duplicates=0
+															}
+															Action=CAddCharacterModifierToCharacterAction
+															{
+																Modifier Description=
+																Modification is permanent=0
+																Character to modify=Player1
+																Modifiers=Array
+																{
+																	Item Count=1
+																	Modifier=CCharacterModifierDerivedAttribute
+																	{
+																		Modification Amount=CConstant
+																		{
+																			Constant Value=4
+																		}
+																		Modification amount is a percent=0
+																		Allow Accumulation=1
+																		Derived character attribute to modify=Derived Character Attributes/Game Scripting Variables/Fixt Probe Enemy
+																	}
+																}
+																OPTIONAL Duration=
+																Expression Context=Player1
+															}
+															Action=CAddCharacterModifierToCharacterAction
+															{
+																Modifier Description=
+																Modification is permanent=0
+																Character to modify=Cortes
+																Modifiers=Array
+																{
+																	Item Count=1
+																	Modifier=CCharacterModifierDerivedAttribute
+																	{
+																		Modification Amount=CConstant
+																		{
+																			Constant Value=1
+																		}
+																		Modification amount is a percent=0
+																		Allow Accumulation=1
+																		Derived character attribute to modify=Derived Character Attributes/Game Scripting Variables/Fixt Probe Reported
+																	}
+																}
+																OPTIONAL Duration=
+																Expression Context=Cortes
+															}
+														}
+													}
+													Fail Action=
+													Return failure if the TryAction failes=0
+												}
+												Action=CConditionalAction
+												{
+													Try Action=CCheckCategoryAction
+													{
+														Target Name=Cortes
+														Category to check for=Companion,Player Friend
+													}
+													Succeed Action=
+													Fail Action=CMultipleActionsAction
+													{
+														Action=Array
+														{
+															Item Count=3
+															Action=CPrintCombatTextAction
+															{
+																Text to print=[PROBE] Cortes has left the party.
+																Character to show text to=Player1
+																Emphasize=1
+																Suppress Duplicates=0
+															}
+															Action=CAddCharacterModifierToCharacterAction
+															{
+																Modifier Description=
+																Modification is permanent=0
+																Character to modify=Player1
+																Modifiers=Array
+																{
+																	Item Count=1
+																	Modifier=CCharacterModifierDerivedAttribute
+																	{
+																		Modification Amount=CConstant
+																		{
+																			Constant Value=4
+																		}
+																		Modification amount is a percent=0
+																		Allow Accumulation=1
+																		Derived character attribute to modify=Derived Character Attributes/Game Scripting Variables/Fixt Probe Left
+																	}
+																}
+																OPTIONAL Duration=
+																Expression Context=Player1
+															}
+															Action=CAddCharacterModifierToCharacterAction
+															{
+																Modifier Description=
+																Modification is permanent=0
+																Character to modify=Cortes
+																Modifiers=Array
+																{
+																	Item Count=1
+																	Modifier=CCharacterModifierDerivedAttribute
+																	{
+																		Modification Amount=CConstant
+																		{
+																			Constant Value=1
+																		}
+																		Modification amount is a percent=0
+																		Allow Accumulation=1
+																		Derived character attribute to modify=Derived Character Attributes/Game Scripting Variables/Fixt Probe Reported
+																	}
+																}
+																OPTIONAL Duration=
+																Expression Context=Cortes
+															}
+														}
+													}
+													Return failure if the TryAction failes=0
+												}
+											}
+										}
+										Else=
+									}
+									Delay Between Actions=1
+									Plus or Minus=0
+									Seconds Till Next Execute=1
+								}
+								Delay Between Adds=0
+							}
+							Action=CAddCharacterModifierToCharacterAction
+							{
+								Modifier Description=
+								Modification is permanent=0
+								Character to modify=Cortes
+								Modifiers=Array
+								{
+									Item Count=1
+									Modifier=CCharacterModifierDerivedAttribute
+									{
+										Modification Amount=CConstant
+										{
+											Constant Value=1
+										}
+										Modification amount is a percent=0
+										Allow Accumulation=1
+										Derived character attribute to modify=Derived Character Attributes/Game Scripting Variables/Fixt Probe Armed
+									}
+								}
+								OPTIONAL Duration=
+								Expression Context=Cortes
+							}
+						}
+					}
+					Else=
+				}
+				Else=
+				Return failure if the If failes=0
+			}
+			Action=CIfAction
+			{
+				If=CCheckExistenceAction
+				{
+					Name To Check For=Cortes with arm
+					Desired Minimum Count=1
+				}
+				Then=CIfExpressionAction
+				{
+					If Expression=CIsEqualTo
+					{
+						Operand1=CVariableDerivedCharacterAttribute
+						{
+							Character Attribute=Derived Character Attributes/Game Scripting Variables/Fixt Probe Armed
+						}
+						Operator=
+						Operand2=CConstant
+						{
+							Constant Value=0
+						}
+					}
+					Character to get attributes from=Cortes with arm
+					Then=CMultipleActionsAction
+					{
+						Action=Array
+						{
+							Item Count=3
+							Action=CAddAIAction
+							{
+								Target Name=Cortes with arm
+								AI=CHandleMessageAI
+								{
+									Marked For Deletion=0
+									Publisher=
+									Message To Handle=GoToCombat
+									Action=CMultipleActionsAction
+									{
+										Action=Array
+										{
+											Item Count=2
+											Action=CPrintCombatTextAction
+											{
+												Text to print=[PROBE] Cortes with arm was sent into combat.
+												Character to show text to=Player1
+												Emphasize=1
+												Suppress Duplicates=0
+											}
+											Action=CAddCharacterModifierToCharacterAction
+											{
+												Modifier Description=
+												Modification is permanent=0
+												Character to modify=Player1
+												Modifiers=Array
+												{
+													Item Count=1
+													Modifier=CCharacterModifierDerivedAttribute
+													{
+														Modification Amount=CConstant
+														{
+															Constant Value=8
+														}
+														Modification amount is a percent=0
+														Allow Accumulation=1
+														Derived character attribute to modify=Derived Character Attributes/Game Scripting Variables/Fixt Probe GoToCombat
+													}
+												}
+												OPTIONAL Duration=
+												Expression Context=Player1
+											}
+										}
+									}
+								}
+								Delay Between Adds=0
+							}
+							Action=CAddAIAction
+							{
+								Target Name=Cortes with arm
+								AI=CRepeatTimerTriggerAI
+								{
+									Marked For Deletion=0
+									Publisher=
+									Action=CIfExpressionAction
+									{
+										If Expression=CIsEqualTo
+										{
+											Operand1=CVariableDerivedCharacterAttribute
+											{
+												Character Attribute=Derived Character Attributes/Game Scripting Variables/Fixt Probe Reported
+											}
+											Operator=
+											Operand2=CConstant
+											{
+												Constant Value=0
+											}
+										}
+										Character to get attributes from=Cortes with arm
+										Then=CMultipleActionsAction
+										{
+											Action=Array
+											{
+												Item Count=2
+												Action=CConditionalAction
+												{
+													Try Action=CCheckCategoryAction
+													{
+														Target Name=Cortes with arm
+														Category to check for=Enemy
+													}
+													Succeed Action=CMultipleActionsAction
+													{
+														Action=Array
+														{
+															Item Count=3
+															Action=CPrintCombatTextAction
+															{
+																Text to print=[PROBE] Cortes with arm is now counted as an enemy.
+																Character to show text to=Player1
+																Emphasize=1
+																Suppress Duplicates=0
+															}
+															Action=CAddCharacterModifierToCharacterAction
+															{
+																Modifier Description=
+																Modification is permanent=0
+																Character to modify=Player1
+																Modifiers=Array
+																{
+																	Item Count=1
+																	Modifier=CCharacterModifierDerivedAttribute
+																	{
+																		Modification Amount=CConstant
+																		{
+																			Constant Value=8
+																		}
+																		Modification amount is a percent=0
+																		Allow Accumulation=1
+																		Derived character attribute to modify=Derived Character Attributes/Game Scripting Variables/Fixt Probe Enemy
+																	}
+																}
+																OPTIONAL Duration=
+																Expression Context=Player1
+															}
+															Action=CAddCharacterModifierToCharacterAction
+															{
+																Modifier Description=
+																Modification is permanent=0
+																Character to modify=Cortes with arm
+																Modifiers=Array
+																{
+																	Item Count=1
+																	Modifier=CCharacterModifierDerivedAttribute
+																	{
+																		Modification Amount=CConstant
+																		{
+																			Constant Value=1
+																		}
+																		Modification amount is a percent=0
+																		Allow Accumulation=1
+																		Derived character attribute to modify=Derived Character Attributes/Game Scripting Variables/Fixt Probe Reported
+																	}
+																}
+																OPTIONAL Duration=
+																Expression Context=Cortes with arm
+															}
+														}
+													}
+													Fail Action=
+													Return failure if the TryAction failes=0
+												}
+												Action=CConditionalAction
+												{
+													Try Action=CCheckCategoryAction
+													{
+														Target Name=Cortes with arm
+														Category to check for=Companion,Player Friend
+													}
+													Succeed Action=
+													Fail Action=CMultipleActionsAction
+													{
+														Action=Array
+														{
+															Item Count=3
+															Action=CPrintCombatTextAction
+															{
+																Text to print=[PROBE] Cortes with arm has left the party.
+																Character to show text to=Player1
+																Emphasize=1
+																Suppress Duplicates=0
+															}
+															Action=CAddCharacterModifierToCharacterAction
+															{
+																Modifier Description=
+																Modification is permanent=0
+																Character to modify=Player1
+																Modifiers=Array
+																{
+																	Item Count=1
+																	Modifier=CCharacterModifierDerivedAttribute
+																	{
+																		Modification Amount=CConstant
+																		{
+																			Constant Value=8
+																		}
+																		Modification amount is a percent=0
+																		Allow Accumulation=1
+																		Derived character attribute to modify=Derived Character Attributes/Game Scripting Variables/Fixt Probe Left
+																	}
+																}
+																OPTIONAL Duration=
+																Expression Context=Player1
+															}
+															Action=CAddCharacterModifierToCharacterAction
+															{
+																Modifier Description=
+																Modification is permanent=0
+																Character to modify=Cortes with arm
+																Modifiers=Array
+																{
+																	Item Count=1
+																	Modifier=CCharacterModifierDerivedAttribute
+																	{
+																		Modification Amount=CConstant
+																		{
+																			Constant Value=1
+																		}
+																		Modification amount is a percent=0
+																		Allow Accumulation=1
+																		Derived character attribute to modify=Derived Character Attributes/Game Scripting Variables/Fixt Probe Reported
+																	}
+																}
+																OPTIONAL Duration=
+																Expression Context=Cortes with arm
+															}
+														}
+													}
+													Return failure if the TryAction failes=0
+												}
+											}
+										}
+										Else=
+									}
+									Delay Between Actions=1
+									Plus or Minus=0
+									Seconds Till Next Execute=1
+								}
+								Delay Between Adds=0
+							}
+							Action=CAddCharacterModifierToCharacterAction
+							{
+								Modifier Description=
+								Modification is permanent=0
+								Character to modify=Cortes with arm
+								Modifiers=Array
+								{
+									Item Count=1
+									Modifier=CCharacterModifierDerivedAttribute
+									{
+										Modification Amount=CConstant
+										{
+											Constant Value=1
+										}
+										Modification amount is a percent=0
+										Allow Accumulation=1
+										Derived character attribute to modify=Derived Character Attributes/Game Scripting Variables/Fixt Probe Armed
+									}
+								}
+								OPTIONAL Duration=
+								Expression Context=Cortes with arm
+							}
+						}
+					}
+					Else=
+				}
+				Else=
+				Return failure if the If failes=0
+			}
+			Action=CIfAction
+			{
+				If=CCheckExistenceAction
+				{
+					Name To Check For=Darsh
+					Desired Minimum Count=1
+				}
+				Then=CIfExpressionAction
+				{
+					If Expression=CIsEqualTo
+					{
+						Operand1=CVariableDerivedCharacterAttribute
+						{
+							Character Attribute=Derived Character Attributes/Game Scripting Variables/Fixt Probe Armed
+						}
+						Operator=
+						Operand2=CConstant
+						{
+							Constant Value=0
+						}
+					}
+					Character to get attributes from=Darsh
+					Then=CMultipleActionsAction
+					{
+						Action=Array
+						{
+							Item Count=3
+							Action=CAddAIAction
+							{
+								Target Name=Darsh
+								AI=CHandleMessageAI
+								{
+									Marked For Deletion=0
+									Publisher=
+									Message To Handle=GoToCombat
+									Action=CMultipleActionsAction
+									{
+										Action=Array
+										{
+											Item Count=2
+											Action=CPrintCombatTextAction
+											{
+												Text to print=[PROBE] Darsh was sent into combat.
+												Character to show text to=Player1
+												Emphasize=1
+												Suppress Duplicates=0
+											}
+											Action=CAddCharacterModifierToCharacterAction
+											{
+												Modifier Description=
+												Modification is permanent=0
+												Character to modify=Player1
+												Modifiers=Array
+												{
+													Item Count=1
+													Modifier=CCharacterModifierDerivedAttribute
+													{
+														Modification Amount=CConstant
+														{
+															Constant Value=16
+														}
+														Modification amount is a percent=0
+														Allow Accumulation=1
+														Derived character attribute to modify=Derived Character Attributes/Game Scripting Variables/Fixt Probe GoToCombat
+													}
+												}
+												OPTIONAL Duration=
+												Expression Context=Player1
+											}
+										}
+									}
+								}
+								Delay Between Adds=0
+							}
+							Action=CAddAIAction
+							{
+								Target Name=Darsh
+								AI=CRepeatTimerTriggerAI
+								{
+									Marked For Deletion=0
+									Publisher=
+									Action=CIfExpressionAction
+									{
+										If Expression=CIsEqualTo
+										{
+											Operand1=CVariableDerivedCharacterAttribute
+											{
+												Character Attribute=Derived Character Attributes/Game Scripting Variables/Fixt Probe Reported
+											}
+											Operator=
+											Operand2=CConstant
+											{
+												Constant Value=0
+											}
+										}
+										Character to get attributes from=Darsh
+										Then=CMultipleActionsAction
+										{
+											Action=Array
+											{
+												Item Count=2
+												Action=CConditionalAction
+												{
+													Try Action=CCheckCategoryAction
+													{
+														Target Name=Darsh
+														Category to check for=Enemy
+													}
+													Succeed Action=CMultipleActionsAction
+													{
+														Action=Array
+														{
+															Item Count=3
+															Action=CPrintCombatTextAction
+															{
+																Text to print=[PROBE] Darsh is now counted as an enemy.
+																Character to show text to=Player1
+																Emphasize=1
+																Suppress Duplicates=0
+															}
+															Action=CAddCharacterModifierToCharacterAction
+															{
+																Modifier Description=
+																Modification is permanent=0
+																Character to modify=Player1
+																Modifiers=Array
+																{
+																	Item Count=1
+																	Modifier=CCharacterModifierDerivedAttribute
+																	{
+																		Modification Amount=CConstant
+																		{
+																			Constant Value=16
+																		}
+																		Modification amount is a percent=0
+																		Allow Accumulation=1
+																		Derived character attribute to modify=Derived Character Attributes/Game Scripting Variables/Fixt Probe Enemy
+																	}
+																}
+																OPTIONAL Duration=
+																Expression Context=Player1
+															}
+															Action=CAddCharacterModifierToCharacterAction
+															{
+																Modifier Description=
+																Modification is permanent=0
+																Character to modify=Darsh
+																Modifiers=Array
+																{
+																	Item Count=1
+																	Modifier=CCharacterModifierDerivedAttribute
+																	{
+																		Modification Amount=CConstant
+																		{
+																			Constant Value=1
+																		}
+																		Modification amount is a percent=0
+																		Allow Accumulation=1
+																		Derived character attribute to modify=Derived Character Attributes/Game Scripting Variables/Fixt Probe Reported
+																	}
+																}
+																OPTIONAL Duration=
+																Expression Context=Darsh
+															}
+														}
+													}
+													Fail Action=
+													Return failure if the TryAction failes=0
+												}
+												Action=CConditionalAction
+												{
+													Try Action=CCheckCategoryAction
+													{
+														Target Name=Darsh
+														Category to check for=Companion,Player Friend
+													}
+													Succeed Action=
+													Fail Action=CMultipleActionsAction
+													{
+														Action=Array
+														{
+															Item Count=3
+															Action=CPrintCombatTextAction
+															{
+																Text to print=[PROBE] Darsh has left the party.
+																Character to show text to=Player1
+																Emphasize=1
+																Suppress Duplicates=0
+															}
+															Action=CAddCharacterModifierToCharacterAction
+															{
+																Modifier Description=
+																Modification is permanent=0
+																Character to modify=Player1
+																Modifiers=Array
+																{
+																	Item Count=1
+																	Modifier=CCharacterModifierDerivedAttribute
+																	{
+																		Modification Amount=CConstant
+																		{
+																			Constant Value=16
+																		}
+																		Modification amount is a percent=0
+																		Allow Accumulation=1
+																		Derived character attribute to modify=Derived Character Attributes/Game Scripting Variables/Fixt Probe Left
+																	}
+																}
+																OPTIONAL Duration=
+																Expression Context=Player1
+															}
+															Action=CAddCharacterModifierToCharacterAction
+															{
+																Modifier Description=
+																Modification is permanent=0
+																Character to modify=Darsh
+																Modifiers=Array
+																{
+																	Item Count=1
+																	Modifier=CCharacterModifierDerivedAttribute
+																	{
+																		Modification Amount=CConstant
+																		{
+																			Constant Value=1
+																		}
+																		Modification amount is a percent=0
+																		Allow Accumulation=1
+																		Derived character attribute to modify=Derived Character Attributes/Game Scripting Variables/Fixt Probe Reported
+																	}
+																}
+																OPTIONAL Duration=
+																Expression Context=Darsh
+															}
+														}
+													}
+													Return failure if the TryAction failes=0
+												}
+											}
+										}
+										Else=
+									}
+									Delay Between Actions=1
+									Plus or Minus=0
+									Seconds Till Next Execute=1
+								}
+								Delay Between Adds=0
+							}
+							Action=CAddCharacterModifierToCharacterAction
+							{
+								Modifier Description=
+								Modification is permanent=0
+								Character to modify=Darsh
+								Modifiers=Array
+								{
+									Item Count=1
+									Modifier=CCharacterModifierDerivedAttribute
+									{
+										Modification Amount=CConstant
+										{
+											Constant Value=1
+										}
+										Modification amount is a percent=0
+										Allow Accumulation=1
+										Derived character attribute to modify=Derived Character Attributes/Game Scripting Variables/Fixt Probe Armed
+									}
+								}
+								OPTIONAL Duration=
+								Expression Context=Darsh
+							}
+						}
+					}
+					Else=
+				}
+				Else=
+				Return failure if the If failes=0
+			}
+			Action=CIfAction
+			{
+				If=CCheckExistenceAction
+				{
+					Name To Check For=Distressed Sailor
+					Desired Minimum Count=1
+				}
+				Then=CIfExpressionAction
+				{
+					If Expression=CIsEqualTo
+					{
+						Operand1=CVariableDerivedCharacterAttribute
+						{
+							Character Attribute=Derived Character Attributes/Game Scripting Variables/Fixt Probe Armed
+						}
+						Operator=
+						Operand2=CConstant
+						{
+							Constant Value=0
+						}
+					}
+					Character to get attributes from=Distressed Sailor
+					Then=CMultipleActionsAction
+					{
+						Action=Array
+						{
+							Item Count=3
+							Action=CAddAIAction
+							{
+								Target Name=Distressed Sailor
+								AI=CHandleMessageAI
+								{
+									Marked For Deletion=0
+									Publisher=
+									Message To Handle=GoToCombat
+									Action=CMultipleActionsAction
+									{
+										Action=Array
+										{
+											Item Count=2
+											Action=CPrintCombatTextAction
+											{
+												Text to print=[PROBE] Distressed Sailor was sent into combat.
+												Character to show text to=Player1
+												Emphasize=1
+												Suppress Duplicates=0
+											}
+											Action=CAddCharacterModifierToCharacterAction
+											{
+												Modifier Description=
+												Modification is permanent=0
+												Character to modify=Player1
+												Modifiers=Array
+												{
+													Item Count=1
+													Modifier=CCharacterModifierDerivedAttribute
+													{
+														Modification Amount=CConstant
+														{
+															Constant Value=32
+														}
+														Modification amount is a percent=0
+														Allow Accumulation=1
+														Derived character attribute to modify=Derived Character Attributes/Game Scripting Variables/Fixt Probe GoToCombat
+													}
+												}
+												OPTIONAL Duration=
+												Expression Context=Player1
+											}
+										}
+									}
+								}
+								Delay Between Adds=0
+							}
+							Action=CAddAIAction
+							{
+								Target Name=Distressed Sailor
+								AI=CRepeatTimerTriggerAI
+								{
+									Marked For Deletion=0
+									Publisher=
+									Action=CIfExpressionAction
+									{
+										If Expression=CIsEqualTo
+										{
+											Operand1=CVariableDerivedCharacterAttribute
+											{
+												Character Attribute=Derived Character Attributes/Game Scripting Variables/Fixt Probe Reported
+											}
+											Operator=
+											Operand2=CConstant
+											{
+												Constant Value=0
+											}
+										}
+										Character to get attributes from=Distressed Sailor
+										Then=CMultipleActionsAction
+										{
+											Action=Array
+											{
+												Item Count=2
+												Action=CConditionalAction
+												{
+													Try Action=CCheckCategoryAction
+													{
+														Target Name=Distressed Sailor
+														Category to check for=Enemy
+													}
+													Succeed Action=CMultipleActionsAction
+													{
+														Action=Array
+														{
+															Item Count=3
+															Action=CPrintCombatTextAction
+															{
+																Text to print=[PROBE] Distressed Sailor is now counted as an enemy.
+																Character to show text to=Player1
+																Emphasize=1
+																Suppress Duplicates=0
+															}
+															Action=CAddCharacterModifierToCharacterAction
+															{
+																Modifier Description=
+																Modification is permanent=0
+																Character to modify=Player1
+																Modifiers=Array
+																{
+																	Item Count=1
+																	Modifier=CCharacterModifierDerivedAttribute
+																	{
+																		Modification Amount=CConstant
+																		{
+																			Constant Value=32
+																		}
+																		Modification amount is a percent=0
+																		Allow Accumulation=1
+																		Derived character attribute to modify=Derived Character Attributes/Game Scripting Variables/Fixt Probe Enemy
+																	}
+																}
+																OPTIONAL Duration=
+																Expression Context=Player1
+															}
+															Action=CAddCharacterModifierToCharacterAction
+															{
+																Modifier Description=
+																Modification is permanent=0
+																Character to modify=Distressed Sailor
+																Modifiers=Array
+																{
+																	Item Count=1
+																	Modifier=CCharacterModifierDerivedAttribute
+																	{
+																		Modification Amount=CConstant
+																		{
+																			Constant Value=1
+																		}
+																		Modification amount is a percent=0
+																		Allow Accumulation=1
+																		Derived character attribute to modify=Derived Character Attributes/Game Scripting Variables/Fixt Probe Reported
+																	}
+																}
+																OPTIONAL Duration=
+																Expression Context=Distressed Sailor
+															}
+														}
+													}
+													Fail Action=
+													Return failure if the TryAction failes=0
+												}
+												Action=CConditionalAction
+												{
+													Try Action=CCheckCategoryAction
+													{
+														Target Name=Distressed Sailor
+														Category to check for=Companion,Player Friend
+													}
+													Succeed Action=
+													Fail Action=CMultipleActionsAction
+													{
+														Action=Array
+														{
+															Item Count=3
+															Action=CPrintCombatTextAction
+															{
+																Text to print=[PROBE] Distressed Sailor has left the party.
+																Character to show text to=Player1
+																Emphasize=1
+																Suppress Duplicates=0
+															}
+															Action=CAddCharacterModifierToCharacterAction
+															{
+																Modifier Description=
+																Modification is permanent=0
+																Character to modify=Player1
+																Modifiers=Array
+																{
+																	Item Count=1
+																	Modifier=CCharacterModifierDerivedAttribute
+																	{
+																		Modification Amount=CConstant
+																		{
+																			Constant Value=32
+																		}
+																		Modification amount is a percent=0
+																		Allow Accumulation=1
+																		Derived character attribute to modify=Derived Character Attributes/Game Scripting Variables/Fixt Probe Left
+																	}
+																}
+																OPTIONAL Duration=
+																Expression Context=Player1
+															}
+															Action=CAddCharacterModifierToCharacterAction
+															{
+																Modifier Description=
+																Modification is permanent=0
+																Character to modify=Distressed Sailor
+																Modifiers=Array
+																{
+																	Item Count=1
+																	Modifier=CCharacterModifierDerivedAttribute
+																	{
+																		Modification Amount=CConstant
+																		{
+																			Constant Value=1
+																		}
+																		Modification amount is a percent=0
+																		Allow Accumulation=1
+																		Derived character attribute to modify=Derived Character Attributes/Game Scripting Variables/Fixt Probe Reported
+																	}
+																}
+																OPTIONAL Duration=
+																Expression Context=Distressed Sailor
+															}
+														}
+													}
+													Return failure if the TryAction failes=0
+												}
+											}
+										}
+										Else=
+									}
+									Delay Between Actions=1
+									Plus or Minus=0
+									Seconds Till Next Execute=1
+								}
+								Delay Between Adds=0
+							}
+							Action=CAddCharacterModifierToCharacterAction
+							{
+								Modifier Description=
+								Modification is permanent=0
+								Character to modify=Distressed Sailor
+								Modifiers=Array
+								{
+									Item Count=1
+									Modifier=CCharacterModifierDerivedAttribute
+									{
+										Modification Amount=CConstant
+										{
+											Constant Value=1
+										}
+										Modification amount is a percent=0
+										Allow Accumulation=1
+										Derived character attribute to modify=Derived Character Attributes/Game Scripting Variables/Fixt Probe Armed
+									}
+								}
+								OPTIONAL Duration=
+								Expression Context=Distressed Sailor
+							}
+						}
+					}
+					Else=
+				}
+				Else=
+				Return failure if the If failes=0
+			}
+			Action=CIfAction
+			{
+				If=CCheckExistenceAction
+				{
+					Name To Check For=Fang
+					Desired Minimum Count=1
+				}
+				Then=CIfExpressionAction
+				{
+					If Expression=CIsEqualTo
+					{
+						Operand1=CVariableDerivedCharacterAttribute
+						{
+							Character Attribute=Derived Character Attributes/Game Scripting Variables/Fixt Probe Armed
+						}
+						Operator=
+						Operand2=CConstant
+						{
+							Constant Value=0
+						}
+					}
+					Character to get attributes from=Fang
+					Then=CMultipleActionsAction
+					{
+						Action=Array
+						{
+							Item Count=3
+							Action=CAddAIAction
+							{
+								Target Name=Fang
+								AI=CHandleMessageAI
+								{
+									Marked For Deletion=0
+									Publisher=
+									Message To Handle=GoToCombat
+									Action=CMultipleActionsAction
+									{
+										Action=Array
+										{
+											Item Count=2
+											Action=CPrintCombatTextAction
+											{
+												Text to print=[PROBE] Fang was sent into combat.
+												Character to show text to=Player1
+												Emphasize=1
+												Suppress Duplicates=0
+											}
+											Action=CAddCharacterModifierToCharacterAction
+											{
+												Modifier Description=
+												Modification is permanent=0
+												Character to modify=Player1
+												Modifiers=Array
+												{
+													Item Count=1
+													Modifier=CCharacterModifierDerivedAttribute
+													{
+														Modification Amount=CConstant
+														{
+															Constant Value=64
+														}
+														Modification amount is a percent=0
+														Allow Accumulation=1
+														Derived character attribute to modify=Derived Character Attributes/Game Scripting Variables/Fixt Probe GoToCombat
+													}
+												}
+												OPTIONAL Duration=
+												Expression Context=Player1
+											}
+										}
+									}
+								}
+								Delay Between Adds=0
+							}
+							Action=CAddAIAction
+							{
+								Target Name=Fang
+								AI=CRepeatTimerTriggerAI
+								{
+									Marked For Deletion=0
+									Publisher=
+									Action=CIfExpressionAction
+									{
+										If Expression=CIsEqualTo
+										{
+											Operand1=CVariableDerivedCharacterAttribute
+											{
+												Character Attribute=Derived Character Attributes/Game Scripting Variables/Fixt Probe Reported
+											}
+											Operator=
+											Operand2=CConstant
+											{
+												Constant Value=0
+											}
+										}
+										Character to get attributes from=Fang
+										Then=CMultipleActionsAction
+										{
+											Action=Array
+											{
+												Item Count=2
+												Action=CConditionalAction
+												{
+													Try Action=CCheckCategoryAction
+													{
+														Target Name=Fang
+														Category to check for=Enemy
+													}
+													Succeed Action=CMultipleActionsAction
+													{
+														Action=Array
+														{
+															Item Count=3
+															Action=CPrintCombatTextAction
+															{
+																Text to print=[PROBE] Fang is now counted as an enemy.
+																Character to show text to=Player1
+																Emphasize=1
+																Suppress Duplicates=0
+															}
+															Action=CAddCharacterModifierToCharacterAction
+															{
+																Modifier Description=
+																Modification is permanent=0
+																Character to modify=Player1
+																Modifiers=Array
+																{
+																	Item Count=1
+																	Modifier=CCharacterModifierDerivedAttribute
+																	{
+																		Modification Amount=CConstant
+																		{
+																			Constant Value=64
+																		}
+																		Modification amount is a percent=0
+																		Allow Accumulation=1
+																		Derived character attribute to modify=Derived Character Attributes/Game Scripting Variables/Fixt Probe Enemy
+																	}
+																}
+																OPTIONAL Duration=
+																Expression Context=Player1
+															}
+															Action=CAddCharacterModifierToCharacterAction
+															{
+																Modifier Description=
+																Modification is permanent=0
+																Character to modify=Fang
+																Modifiers=Array
+																{
+																	Item Count=1
+																	Modifier=CCharacterModifierDerivedAttribute
+																	{
+																		Modification Amount=CConstant
+																		{
+																			Constant Value=1
+																		}
+																		Modification amount is a percent=0
+																		Allow Accumulation=1
+																		Derived character attribute to modify=Derived Character Attributes/Game Scripting Variables/Fixt Probe Reported
+																	}
+																}
+																OPTIONAL Duration=
+																Expression Context=Fang
+															}
+														}
+													}
+													Fail Action=
+													Return failure if the TryAction failes=0
+												}
+												Action=CConditionalAction
+												{
+													Try Action=CCheckCategoryAction
+													{
+														Target Name=Fang
+														Category to check for=Companion,Player Friend
+													}
+													Succeed Action=
+													Fail Action=CMultipleActionsAction
+													{
+														Action=Array
+														{
+															Item Count=3
+															Action=CPrintCombatTextAction
+															{
+																Text to print=[PROBE] Fang has left the party.
+																Character to show text to=Player1
+																Emphasize=1
+																Suppress Duplicates=0
+															}
+															Action=CAddCharacterModifierToCharacterAction
+															{
+																Modifier Description=
+																Modification is permanent=0
+																Character to modify=Player1
+																Modifiers=Array
+																{
+																	Item Count=1
+																	Modifier=CCharacterModifierDerivedAttribute
+																	{
+																		Modification Amount=CConstant
+																		{
+																			Constant Value=64
+																		}
+																		Modification amount is a percent=0
+																		Allow Accumulation=1
+																		Derived character attribute to modify=Derived Character Attributes/Game Scripting Variables/Fixt Probe Left
+																	}
+																}
+																OPTIONAL Duration=
+																Expression Context=Player1
+															}
+															Action=CAddCharacterModifierToCharacterAction
+															{
+																Modifier Description=
+																Modification is permanent=0
+																Character to modify=Fang
+																Modifiers=Array
+																{
+																	Item Count=1
+																	Modifier=CCharacterModifierDerivedAttribute
+																	{
+																		Modification Amount=CConstant
+																		{
+																			Constant Value=1
+																		}
+																		Modification amount is a percent=0
+																		Allow Accumulation=1
+																		Derived character attribute to modify=Derived Character Attributes/Game Scripting Variables/Fixt Probe Reported
+																	}
+																}
+																OPTIONAL Duration=
+																Expression Context=Fang
+															}
+														}
+													}
+													Return failure if the TryAction failes=0
+												}
+											}
+										}
+										Else=
+									}
+									Delay Between Actions=1
+									Plus or Minus=0
+									Seconds Till Next Execute=1
+								}
+								Delay Between Adds=0
+							}
+							Action=CAddCharacterModifierToCharacterAction
+							{
+								Modifier Description=
+								Modification is permanent=0
+								Character to modify=Fang
+								Modifiers=Array
+								{
+									Item Count=1
+									Modifier=CCharacterModifierDerivedAttribute
+									{
+										Modification Amount=CConstant
+										{
+											Constant Value=1
+										}
+										Modification amount is a percent=0
+										Allow Accumulation=1
+										Derived character attribute to modify=Derived Character Attributes/Game Scripting Variables/Fixt Probe Armed
+									}
+								}
+								OPTIONAL Duration=
+								Expression Context=Fang
+							}
+						}
+					}
+					Else=
+				}
+				Else=
+				Return failure if the If failes=0
+			}
+			Action=CIfAction
+			{
+				If=CCheckExistenceAction
+				{
+					Name To Check For=Goblin Girl
+					Desired Minimum Count=1
+				}
+				Then=CIfExpressionAction
+				{
+					If Expression=CIsEqualTo
+					{
+						Operand1=CVariableDerivedCharacterAttribute
+						{
+							Character Attribute=Derived Character Attributes/Game Scripting Variables/Fixt Probe Armed
+						}
+						Operator=
+						Operand2=CConstant
+						{
+							Constant Value=0
+						}
+					}
+					Character to get attributes from=Goblin Girl
+					Then=CMultipleActionsAction
+					{
+						Action=Array
+						{
+							Item Count=3
+							Action=CAddAIAction
+							{
+								Target Name=Goblin Girl
+								AI=CHandleMessageAI
+								{
+									Marked For Deletion=0
+									Publisher=
+									Message To Handle=GoToCombat
+									Action=CMultipleActionsAction
+									{
+										Action=Array
+										{
+											Item Count=2
+											Action=CPrintCombatTextAction
+											{
+												Text to print=[PROBE] Goblin Girl was sent into combat.
+												Character to show text to=Player1
+												Emphasize=1
+												Suppress Duplicates=0
+											}
+											Action=CAddCharacterModifierToCharacterAction
+											{
+												Modifier Description=
+												Modification is permanent=0
+												Character to modify=Player1
+												Modifiers=Array
+												{
+													Item Count=1
+													Modifier=CCharacterModifierDerivedAttribute
+													{
+														Modification Amount=CConstant
+														{
+															Constant Value=128
+														}
+														Modification amount is a percent=0
+														Allow Accumulation=1
+														Derived character attribute to modify=Derived Character Attributes/Game Scripting Variables/Fixt Probe GoToCombat
+													}
+												}
+												OPTIONAL Duration=
+												Expression Context=Player1
+											}
+										}
+									}
+								}
+								Delay Between Adds=0
+							}
+							Action=CAddAIAction
+							{
+								Target Name=Goblin Girl
+								AI=CRepeatTimerTriggerAI
+								{
+									Marked For Deletion=0
+									Publisher=
+									Action=CIfExpressionAction
+									{
+										If Expression=CIsEqualTo
+										{
+											Operand1=CVariableDerivedCharacterAttribute
+											{
+												Character Attribute=Derived Character Attributes/Game Scripting Variables/Fixt Probe Reported
+											}
+											Operator=
+											Operand2=CConstant
+											{
+												Constant Value=0
+											}
+										}
+										Character to get attributes from=Goblin Girl
+										Then=CMultipleActionsAction
+										{
+											Action=Array
+											{
+												Item Count=2
+												Action=CConditionalAction
+												{
+													Try Action=CCheckCategoryAction
+													{
+														Target Name=Goblin Girl
+														Category to check for=Enemy
+													}
+													Succeed Action=CMultipleActionsAction
+													{
+														Action=Array
+														{
+															Item Count=3
+															Action=CPrintCombatTextAction
+															{
+																Text to print=[PROBE] Goblin Girl is now counted as an enemy.
+																Character to show text to=Player1
+																Emphasize=1
+																Suppress Duplicates=0
+															}
+															Action=CAddCharacterModifierToCharacterAction
+															{
+																Modifier Description=
+																Modification is permanent=0
+																Character to modify=Player1
+																Modifiers=Array
+																{
+																	Item Count=1
+																	Modifier=CCharacterModifierDerivedAttribute
+																	{
+																		Modification Amount=CConstant
+																		{
+																			Constant Value=128
+																		}
+																		Modification amount is a percent=0
+																		Allow Accumulation=1
+																		Derived character attribute to modify=Derived Character Attributes/Game Scripting Variables/Fixt Probe Enemy
+																	}
+																}
+																OPTIONAL Duration=
+																Expression Context=Player1
+															}
+															Action=CAddCharacterModifierToCharacterAction
+															{
+																Modifier Description=
+																Modification is permanent=0
+																Character to modify=Goblin Girl
+																Modifiers=Array
+																{
+																	Item Count=1
+																	Modifier=CCharacterModifierDerivedAttribute
+																	{
+																		Modification Amount=CConstant
+																		{
+																			Constant Value=1
+																		}
+																		Modification amount is a percent=0
+																		Allow Accumulation=1
+																		Derived character attribute to modify=Derived Character Attributes/Game Scripting Variables/Fixt Probe Reported
+																	}
+																}
+																OPTIONAL Duration=
+																Expression Context=Goblin Girl
+															}
+														}
+													}
+													Fail Action=
+													Return failure if the TryAction failes=0
+												}
+												Action=CConditionalAction
+												{
+													Try Action=CCheckCategoryAction
+													{
+														Target Name=Goblin Girl
+														Category to check for=Companion,Player Friend
+													}
+													Succeed Action=
+													Fail Action=CMultipleActionsAction
+													{
+														Action=Array
+														{
+															Item Count=3
+															Action=CPrintCombatTextAction
+															{
+																Text to print=[PROBE] Goblin Girl has left the party.
+																Character to show text to=Player1
+																Emphasize=1
+																Suppress Duplicates=0
+															}
+															Action=CAddCharacterModifierToCharacterAction
+															{
+																Modifier Description=
+																Modification is permanent=0
+																Character to modify=Player1
+																Modifiers=Array
+																{
+																	Item Count=1
+																	Modifier=CCharacterModifierDerivedAttribute
+																	{
+																		Modification Amount=CConstant
+																		{
+																			Constant Value=128
+																		}
+																		Modification amount is a percent=0
+																		Allow Accumulation=1
+																		Derived character attribute to modify=Derived Character Attributes/Game Scripting Variables/Fixt Probe Left
+																	}
+																}
+																OPTIONAL Duration=
+																Expression Context=Player1
+															}
+															Action=CAddCharacterModifierToCharacterAction
+															{
+																Modifier Description=
+																Modification is permanent=0
+																Character to modify=Goblin Girl
+																Modifiers=Array
+																{
+																	Item Count=1
+																	Modifier=CCharacterModifierDerivedAttribute
+																	{
+																		Modification Amount=CConstant
+																		{
+																			Constant Value=1
+																		}
+																		Modification amount is a percent=0
+																		Allow Accumulation=1
+																		Derived character attribute to modify=Derived Character Attributes/Game Scripting Variables/Fixt Probe Reported
+																	}
+																}
+																OPTIONAL Duration=
+																Expression Context=Goblin Girl
+															}
+														}
+													}
+													Return failure if the TryAction failes=0
+												}
+											}
+										}
+										Else=
+									}
+									Delay Between Actions=1
+									Plus or Minus=0
+									Seconds Till Next Execute=1
+								}
+								Delay Between Adds=0
+							}
+							Action=CAddCharacterModifierToCharacterAction
+							{
+								Modifier Description=
+								Modification is permanent=0
+								Character to modify=Goblin Girl
+								Modifiers=Array
+								{
+									Item Count=1
+									Modifier=CCharacterModifierDerivedAttribute
+									{
+										Modification Amount=CConstant
+										{
+											Constant Value=1
+										}
+										Modification amount is a percent=0
+										Allow Accumulation=1
+										Derived character attribute to modify=Derived Character Attributes/Game Scripting Variables/Fixt Probe Armed
+									}
+								}
+								OPTIONAL Duration=
+								Expression Context=Goblin Girl
+							}
+						}
+					}
+					Else=
+				}
+				Else=
+				Return failure if the If failes=0
+			}
+			Action=CIfAction
+			{
+				If=CCheckExistenceAction
+				{
+					Name To Check For=Goblin Grumdjum
+					Desired Minimum Count=1
+				}
+				Then=CIfExpressionAction
+				{
+					If Expression=CIsEqualTo
+					{
+						Operand1=CVariableDerivedCharacterAttribute
+						{
+							Character Attribute=Derived Character Attributes/Game Scripting Variables/Fixt Probe Armed
+						}
+						Operator=
+						Operand2=CConstant
+						{
+							Constant Value=0
+						}
+					}
+					Character to get attributes from=Goblin Grumdjum
+					Then=CMultipleActionsAction
+					{
+						Action=Array
+						{
+							Item Count=3
+							Action=CAddAIAction
+							{
+								Target Name=Goblin Grumdjum
+								AI=CHandleMessageAI
+								{
+									Marked For Deletion=0
+									Publisher=
+									Message To Handle=GoToCombat
+									Action=CMultipleActionsAction
+									{
+										Action=Array
+										{
+											Item Count=2
+											Action=CPrintCombatTextAction
+											{
+												Text to print=[PROBE] Goblin Grumdjum was sent into combat.
+												Character to show text to=Player1
+												Emphasize=1
+												Suppress Duplicates=0
+											}
+											Action=CAddCharacterModifierToCharacterAction
+											{
+												Modifier Description=
+												Modification is permanent=0
+												Character to modify=Player1
+												Modifiers=Array
+												{
+													Item Count=1
+													Modifier=CCharacterModifierDerivedAttribute
+													{
+														Modification Amount=CConstant
+														{
+															Constant Value=256
+														}
+														Modification amount is a percent=0
+														Allow Accumulation=1
+														Derived character attribute to modify=Derived Character Attributes/Game Scripting Variables/Fixt Probe GoToCombat
+													}
+												}
+												OPTIONAL Duration=
+												Expression Context=Player1
+											}
+										}
+									}
+								}
+								Delay Between Adds=0
+							}
+							Action=CAddAIAction
+							{
+								Target Name=Goblin Grumdjum
+								AI=CRepeatTimerTriggerAI
+								{
+									Marked For Deletion=0
+									Publisher=
+									Action=CIfExpressionAction
+									{
+										If Expression=CIsEqualTo
+										{
+											Operand1=CVariableDerivedCharacterAttribute
+											{
+												Character Attribute=Derived Character Attributes/Game Scripting Variables/Fixt Probe Reported
+											}
+											Operator=
+											Operand2=CConstant
+											{
+												Constant Value=0
+											}
+										}
+										Character to get attributes from=Goblin Grumdjum
+										Then=CMultipleActionsAction
+										{
+											Action=Array
+											{
+												Item Count=2
+												Action=CConditionalAction
+												{
+													Try Action=CCheckCategoryAction
+													{
+														Target Name=Goblin Grumdjum
+														Category to check for=Enemy
+													}
+													Succeed Action=CMultipleActionsAction
+													{
+														Action=Array
+														{
+															Item Count=3
+															Action=CPrintCombatTextAction
+															{
+																Text to print=[PROBE] Goblin Grumdjum is now counted as an enemy.
+																Character to show text to=Player1
+																Emphasize=1
+																Suppress Duplicates=0
+															}
+															Action=CAddCharacterModifierToCharacterAction
+															{
+																Modifier Description=
+																Modification is permanent=0
+																Character to modify=Player1
+																Modifiers=Array
+																{
+																	Item Count=1
+																	Modifier=CCharacterModifierDerivedAttribute
+																	{
+																		Modification Amount=CConstant
+																		{
+																			Constant Value=256
+																		}
+																		Modification amount is a percent=0
+																		Allow Accumulation=1
+																		Derived character attribute to modify=Derived Character Attributes/Game Scripting Variables/Fixt Probe Enemy
+																	}
+																}
+																OPTIONAL Duration=
+																Expression Context=Player1
+															}
+															Action=CAddCharacterModifierToCharacterAction
+															{
+																Modifier Description=
+																Modification is permanent=0
+																Character to modify=Goblin Grumdjum
+																Modifiers=Array
+																{
+																	Item Count=1
+																	Modifier=CCharacterModifierDerivedAttribute
+																	{
+																		Modification Amount=CConstant
+																		{
+																			Constant Value=1
+																		}
+																		Modification amount is a percent=0
+																		Allow Accumulation=1
+																		Derived character attribute to modify=Derived Character Attributes/Game Scripting Variables/Fixt Probe Reported
+																	}
+																}
+																OPTIONAL Duration=
+																Expression Context=Goblin Grumdjum
+															}
+														}
+													}
+													Fail Action=
+													Return failure if the TryAction failes=0
+												}
+												Action=CConditionalAction
+												{
+													Try Action=CCheckCategoryAction
+													{
+														Target Name=Goblin Grumdjum
+														Category to check for=Companion,Player Friend
+													}
+													Succeed Action=
+													Fail Action=CMultipleActionsAction
+													{
+														Action=Array
+														{
+															Item Count=3
+															Action=CPrintCombatTextAction
+															{
+																Text to print=[PROBE] Goblin Grumdjum has left the party.
+																Character to show text to=Player1
+																Emphasize=1
+																Suppress Duplicates=0
+															}
+															Action=CAddCharacterModifierToCharacterAction
+															{
+																Modifier Description=
+																Modification is permanent=0
+																Character to modify=Player1
+																Modifiers=Array
+																{
+																	Item Count=1
+																	Modifier=CCharacterModifierDerivedAttribute
+																	{
+																		Modification Amount=CConstant
+																		{
+																			Constant Value=256
+																		}
+																		Modification amount is a percent=0
+																		Allow Accumulation=1
+																		Derived character attribute to modify=Derived Character Attributes/Game Scripting Variables/Fixt Probe Left
+																	}
+																}
+																OPTIONAL Duration=
+																Expression Context=Player1
+															}
+															Action=CAddCharacterModifierToCharacterAction
+															{
+																Modifier Description=
+																Modification is permanent=0
+																Character to modify=Goblin Grumdjum
+																Modifiers=Array
+																{
+																	Item Count=1
+																	Modifier=CCharacterModifierDerivedAttribute
+																	{
+																		Modification Amount=CConstant
+																		{
+																			Constant Value=1
+																		}
+																		Modification amount is a percent=0
+																		Allow Accumulation=1
+																		Derived character attribute to modify=Derived Character Attributes/Game Scripting Variables/Fixt Probe Reported
+																	}
+																}
+																OPTIONAL Duration=
+																Expression Context=Goblin Grumdjum
+															}
+														}
+													}
+													Return failure if the TryAction failes=0
+												}
+											}
+										}
+										Else=
+									}
+									Delay Between Actions=1
+									Plus or Minus=0
+									Seconds Till Next Execute=1
+								}
+								Delay Between Adds=0
+							}
+							Action=CAddCharacterModifierToCharacterAction
+							{
+								Modifier Description=
+								Modification is permanent=0
+								Character to modify=Goblin Grumdjum
+								Modifiers=Array
+								{
+									Item Count=1
+									Modifier=CCharacterModifierDerivedAttribute
+									{
+										Modification Amount=CConstant
+										{
+											Constant Value=1
+										}
+										Modification amount is a percent=0
+										Allow Accumulation=1
+										Derived character attribute to modify=Derived Character Attributes/Game Scripting Variables/Fixt Probe Armed
+									}
+								}
+								OPTIONAL Duration=
+								Expression Context=Goblin Grumdjum
+							}
+						}
+					}
+					Else=
+				}
+				Else=
+				Return failure if the If failes=0
+			}
+			Action=CIfAction
+			{
+				If=CCheckExistenceAction
+				{
+					Name To Check For=Golem
+					Desired Minimum Count=1
+				}
+				Then=CIfExpressionAction
+				{
+					If Expression=CIsEqualTo
+					{
+						Operand1=CVariableDerivedCharacterAttribute
+						{
+							Character Attribute=Derived Character Attributes/Game Scripting Variables/Fixt Probe Armed
+						}
+						Operator=
+						Operand2=CConstant
+						{
+							Constant Value=0
+						}
+					}
+					Character to get attributes from=Golem
+					Then=CMultipleActionsAction
+					{
+						Action=Array
+						{
+							Item Count=3
+							Action=CAddAIAction
+							{
+								Target Name=Golem
+								AI=CHandleMessageAI
+								{
+									Marked For Deletion=0
+									Publisher=
+									Message To Handle=GoToCombat
+									Action=CMultipleActionsAction
+									{
+										Action=Array
+										{
+											Item Count=2
+											Action=CPrintCombatTextAction
+											{
+												Text to print=[PROBE] Golem was sent into combat.
+												Character to show text to=Player1
+												Emphasize=1
+												Suppress Duplicates=0
+											}
+											Action=CAddCharacterModifierToCharacterAction
+											{
+												Modifier Description=
+												Modification is permanent=0
+												Character to modify=Player1
+												Modifiers=Array
+												{
+													Item Count=1
+													Modifier=CCharacterModifierDerivedAttribute
+													{
+														Modification Amount=CConstant
+														{
+															Constant Value=512
+														}
+														Modification amount is a percent=0
+														Allow Accumulation=1
+														Derived character attribute to modify=Derived Character Attributes/Game Scripting Variables/Fixt Probe GoToCombat
+													}
+												}
+												OPTIONAL Duration=
+												Expression Context=Player1
+											}
+										}
+									}
+								}
+								Delay Between Adds=0
+							}
+							Action=CAddAIAction
+							{
+								Target Name=Golem
+								AI=CRepeatTimerTriggerAI
+								{
+									Marked For Deletion=0
+									Publisher=
+									Action=CIfExpressionAction
+									{
+										If Expression=CIsEqualTo
+										{
+											Operand1=CVariableDerivedCharacterAttribute
+											{
+												Character Attribute=Derived Character Attributes/Game Scripting Variables/Fixt Probe Reported
+											}
+											Operator=
+											Operand2=CConstant
+											{
+												Constant Value=0
+											}
+										}
+										Character to get attributes from=Golem
+										Then=CMultipleActionsAction
+										{
+											Action=Array
+											{
+												Item Count=2
+												Action=CConditionalAction
+												{
+													Try Action=CCheckCategoryAction
+													{
+														Target Name=Golem
+														Category to check for=Enemy
+													}
+													Succeed Action=CMultipleActionsAction
+													{
+														Action=Array
+														{
+															Item Count=3
+															Action=CPrintCombatTextAction
+															{
+																Text to print=[PROBE] Golem is now counted as an enemy.
+																Character to show text to=Player1
+																Emphasize=1
+																Suppress Duplicates=0
+															}
+															Action=CAddCharacterModifierToCharacterAction
+															{
+																Modifier Description=
+																Modification is permanent=0
+																Character to modify=Player1
+																Modifiers=Array
+																{
+																	Item Count=1
+																	Modifier=CCharacterModifierDerivedAttribute
+																	{
+																		Modification Amount=CConstant
+																		{
+																			Constant Value=512
+																		}
+																		Modification amount is a percent=0
+																		Allow Accumulation=1
+																		Derived character attribute to modify=Derived Character Attributes/Game Scripting Variables/Fixt Probe Enemy
+																	}
+																}
+																OPTIONAL Duration=
+																Expression Context=Player1
+															}
+															Action=CAddCharacterModifierToCharacterAction
+															{
+																Modifier Description=
+																Modification is permanent=0
+																Character to modify=Golem
+																Modifiers=Array
+																{
+																	Item Count=1
+																	Modifier=CCharacterModifierDerivedAttribute
+																	{
+																		Modification Amount=CConstant
+																		{
+																			Constant Value=1
+																		}
+																		Modification amount is a percent=0
+																		Allow Accumulation=1
+																		Derived character attribute to modify=Derived Character Attributes/Game Scripting Variables/Fixt Probe Reported
+																	}
+																}
+																OPTIONAL Duration=
+																Expression Context=Golem
+															}
+														}
+													}
+													Fail Action=
+													Return failure if the TryAction failes=0
+												}
+												Action=CConditionalAction
+												{
+													Try Action=CCheckCategoryAction
+													{
+														Target Name=Golem
+														Category to check for=Companion,Player Friend
+													}
+													Succeed Action=
+													Fail Action=CMultipleActionsAction
+													{
+														Action=Array
+														{
+															Item Count=3
+															Action=CPrintCombatTextAction
+															{
+																Text to print=[PROBE] Golem has left the party.
+																Character to show text to=Player1
+																Emphasize=1
+																Suppress Duplicates=0
+															}
+															Action=CAddCharacterModifierToCharacterAction
+															{
+																Modifier Description=
+																Modification is permanent=0
+																Character to modify=Player1
+																Modifiers=Array
+																{
+																	Item Count=1
+																	Modifier=CCharacterModifierDerivedAttribute
+																	{
+																		Modification Amount=CConstant
+																		{
+																			Constant Value=512
+																		}
+																		Modification amount is a percent=0
+																		Allow Accumulation=1
+																		Derived character attribute to modify=Derived Character Attributes/Game Scripting Variables/Fixt Probe Left
+																	}
+																}
+																OPTIONAL Duration=
+																Expression Context=Player1
+															}
+															Action=CAddCharacterModifierToCharacterAction
+															{
+																Modifier Description=
+																Modification is permanent=0
+																Character to modify=Golem
+																Modifiers=Array
+																{
+																	Item Count=1
+																	Modifier=CCharacterModifierDerivedAttribute
+																	{
+																		Modification Amount=CConstant
+																		{
+																			Constant Value=1
+																		}
+																		Modification amount is a percent=0
+																		Allow Accumulation=1
+																		Derived character attribute to modify=Derived Character Attributes/Game Scripting Variables/Fixt Probe Reported
+																	}
+																}
+																OPTIONAL Duration=
+																Expression Context=Golem
+															}
+														}
+													}
+													Return failure if the TryAction failes=0
+												}
+											}
+										}
+										Else=
+									}
+									Delay Between Actions=1
+									Plus or Minus=0
+									Seconds Till Next Execute=1
+								}
+								Delay Between Adds=0
+							}
+							Action=CAddCharacterModifierToCharacterAction
+							{
+								Modifier Description=
+								Modification is permanent=0
+								Character to modify=Golem
+								Modifiers=Array
+								{
+									Item Count=1
+									Modifier=CCharacterModifierDerivedAttribute
+									{
+										Modification Amount=CConstant
+										{
+											Constant Value=1
+										}
+										Modification amount is a percent=0
+										Allow Accumulation=1
+										Derived character attribute to modify=Derived Character Attributes/Game Scripting Variables/Fixt Probe Armed
+									}
+								}
+								OPTIONAL Duration=
+								Expression Context=Golem
+							}
+						}
+					}
+					Else=
+				}
+				Else=
+				Return failure if the If failes=0
+			}
+			Action=CIfAction
+			{
+				If=CCheckExistenceAction
+				{
+					Name To Check For=Grace
+					Desired Minimum Count=1
+				}
+				Then=CIfExpressionAction
+				{
+					If Expression=CIsEqualTo
+					{
+						Operand1=CVariableDerivedCharacterAttribute
+						{
+							Character Attribute=Derived Character Attributes/Game Scripting Variables/Fixt Probe Armed
+						}
+						Operator=
+						Operand2=CConstant
+						{
+							Constant Value=0
+						}
+					}
+					Character to get attributes from=Grace
+					Then=CMultipleActionsAction
+					{
+						Action=Array
+						{
+							Item Count=3
+							Action=CAddAIAction
+							{
+								Target Name=Grace
+								AI=CHandleMessageAI
+								{
+									Marked For Deletion=0
+									Publisher=
+									Message To Handle=GoToCombat
+									Action=CMultipleActionsAction
+									{
+										Action=Array
+										{
+											Item Count=2
+											Action=CPrintCombatTextAction
+											{
+												Text to print=[PROBE] Grace was sent into combat.
+												Character to show text to=Player1
+												Emphasize=1
+												Suppress Duplicates=0
+											}
+											Action=CAddCharacterModifierToCharacterAction
+											{
+												Modifier Description=
+												Modification is permanent=0
+												Character to modify=Player1
+												Modifiers=Array
+												{
+													Item Count=1
+													Modifier=CCharacterModifierDerivedAttribute
+													{
+														Modification Amount=CConstant
+														{
+															Constant Value=1024
+														}
+														Modification amount is a percent=0
+														Allow Accumulation=1
+														Derived character attribute to modify=Derived Character Attributes/Game Scripting Variables/Fixt Probe GoToCombat
+													}
+												}
+												OPTIONAL Duration=
+												Expression Context=Player1
+											}
+										}
+									}
+								}
+								Delay Between Adds=0
+							}
+							Action=CAddAIAction
+							{
+								Target Name=Grace
+								AI=CRepeatTimerTriggerAI
+								{
+									Marked For Deletion=0
+									Publisher=
+									Action=CIfExpressionAction
+									{
+										If Expression=CIsEqualTo
+										{
+											Operand1=CVariableDerivedCharacterAttribute
+											{
+												Character Attribute=Derived Character Attributes/Game Scripting Variables/Fixt Probe Reported
+											}
+											Operator=
+											Operand2=CConstant
+											{
+												Constant Value=0
+											}
+										}
+										Character to get attributes from=Grace
+										Then=CMultipleActionsAction
+										{
+											Action=Array
+											{
+												Item Count=2
+												Action=CConditionalAction
+												{
+													Try Action=CCheckCategoryAction
+													{
+														Target Name=Grace
+														Category to check for=Enemy
+													}
+													Succeed Action=CMultipleActionsAction
+													{
+														Action=Array
+														{
+															Item Count=3
+															Action=CPrintCombatTextAction
+															{
+																Text to print=[PROBE] Grace is now counted as an enemy.
+																Character to show text to=Player1
+																Emphasize=1
+																Suppress Duplicates=0
+															}
+															Action=CAddCharacterModifierToCharacterAction
+															{
+																Modifier Description=
+																Modification is permanent=0
+																Character to modify=Player1
+																Modifiers=Array
+																{
+																	Item Count=1
+																	Modifier=CCharacterModifierDerivedAttribute
+																	{
+																		Modification Amount=CConstant
+																		{
+																			Constant Value=1024
+																		}
+																		Modification amount is a percent=0
+																		Allow Accumulation=1
+																		Derived character attribute to modify=Derived Character Attributes/Game Scripting Variables/Fixt Probe Enemy
+																	}
+																}
+																OPTIONAL Duration=
+																Expression Context=Player1
+															}
+															Action=CAddCharacterModifierToCharacterAction
+															{
+																Modifier Description=
+																Modification is permanent=0
+																Character to modify=Grace
+																Modifiers=Array
+																{
+																	Item Count=1
+																	Modifier=CCharacterModifierDerivedAttribute
+																	{
+																		Modification Amount=CConstant
+																		{
+																			Constant Value=1
+																		}
+																		Modification amount is a percent=0
+																		Allow Accumulation=1
+																		Derived character attribute to modify=Derived Character Attributes/Game Scripting Variables/Fixt Probe Reported
+																	}
+																}
+																OPTIONAL Duration=
+																Expression Context=Grace
+															}
+														}
+													}
+													Fail Action=
+													Return failure if the TryAction failes=0
+												}
+												Action=CConditionalAction
+												{
+													Try Action=CCheckCategoryAction
+													{
+														Target Name=Grace
+														Category to check for=Companion,Player Friend
+													}
+													Succeed Action=
+													Fail Action=CMultipleActionsAction
+													{
+														Action=Array
+														{
+															Item Count=3
+															Action=CPrintCombatTextAction
+															{
+																Text to print=[PROBE] Grace has left the party.
+																Character to show text to=Player1
+																Emphasize=1
+																Suppress Duplicates=0
+															}
+															Action=CAddCharacterModifierToCharacterAction
+															{
+																Modifier Description=
+																Modification is permanent=0
+																Character to modify=Player1
+																Modifiers=Array
+																{
+																	Item Count=1
+																	Modifier=CCharacterModifierDerivedAttribute
+																	{
+																		Modification Amount=CConstant
+																		{
+																			Constant Value=1024
+																		}
+																		Modification amount is a percent=0
+																		Allow Accumulation=1
+																		Derived character attribute to modify=Derived Character Attributes/Game Scripting Variables/Fixt Probe Left
+																	}
+																}
+																OPTIONAL Duration=
+																Expression Context=Player1
+															}
+															Action=CAddCharacterModifierToCharacterAction
+															{
+																Modifier Description=
+																Modification is permanent=0
+																Character to modify=Grace
+																Modifiers=Array
+																{
+																	Item Count=1
+																	Modifier=CCharacterModifierDerivedAttribute
+																	{
+																		Modification Amount=CConstant
+																		{
+																			Constant Value=1
+																		}
+																		Modification amount is a percent=0
+																		Allow Accumulation=1
+																		Derived character attribute to modify=Derived Character Attributes/Game Scripting Variables/Fixt Probe Reported
+																	}
+																}
+																OPTIONAL Duration=
+																Expression Context=Grace
+															}
+														}
+													}
+													Return failure if the TryAction failes=0
+												}
+											}
+										}
+										Else=
+									}
+									Delay Between Actions=1
+									Plus or Minus=0
+									Seconds Till Next Execute=1
+								}
+								Delay Between Adds=0
+							}
+							Action=CAddCharacterModifierToCharacterAction
+							{
+								Modifier Description=
+								Modification is permanent=0
+								Character to modify=Grace
+								Modifiers=Array
+								{
+									Item Count=1
+									Modifier=CCharacterModifierDerivedAttribute
+									{
+										Modification Amount=CConstant
+										{
+											Constant Value=1
+										}
+										Modification amount is a percent=0
+										Allow Accumulation=1
+										Derived character attribute to modify=Derived Character Attributes/Game Scripting Variables/Fixt Probe Armed
+									}
+								}
+								OPTIONAL Duration=
+								Expression Context=Grace
+							}
+						}
+					}
+					Else=
+				}
+				Else=
+				Return failure if the If failes=0
+			}
+			Action=CIfAction
+			{
+				If=CCheckExistenceAction
+				{
+					Name To Check For=Joan of Arc
+					Desired Minimum Count=1
+				}
+				Then=CIfExpressionAction
+				{
+					If Expression=CIsEqualTo
+					{
+						Operand1=CVariableDerivedCharacterAttribute
+						{
+							Character Attribute=Derived Character Attributes/Game Scripting Variables/Fixt Probe Armed
+						}
+						Operator=
+						Operand2=CConstant
+						{
+							Constant Value=0
+						}
+					}
+					Character to get attributes from=Joan of Arc
+					Then=CMultipleActionsAction
+					{
+						Action=Array
+						{
+							Item Count=3
+							Action=CAddAIAction
+							{
+								Target Name=Joan of Arc
+								AI=CHandleMessageAI
+								{
+									Marked For Deletion=0
+									Publisher=
+									Message To Handle=GoToCombat
+									Action=CMultipleActionsAction
+									{
+										Action=Array
+										{
+											Item Count=2
+											Action=CPrintCombatTextAction
+											{
+												Text to print=[PROBE] Joan of Arc was sent into combat.
+												Character to show text to=Player1
+												Emphasize=1
+												Suppress Duplicates=0
+											}
+											Action=CAddCharacterModifierToCharacterAction
+											{
+												Modifier Description=
+												Modification is permanent=0
+												Character to modify=Player1
+												Modifiers=Array
+												{
+													Item Count=1
+													Modifier=CCharacterModifierDerivedAttribute
+													{
+														Modification Amount=CConstant
+														{
+															Constant Value=2048
+														}
+														Modification amount is a percent=0
+														Allow Accumulation=1
+														Derived character attribute to modify=Derived Character Attributes/Game Scripting Variables/Fixt Probe GoToCombat
+													}
+												}
+												OPTIONAL Duration=
+												Expression Context=Player1
+											}
+										}
+									}
+								}
+								Delay Between Adds=0
+							}
+							Action=CAddAIAction
+							{
+								Target Name=Joan of Arc
+								AI=CRepeatTimerTriggerAI
+								{
+									Marked For Deletion=0
+									Publisher=
+									Action=CIfExpressionAction
+									{
+										If Expression=CIsEqualTo
+										{
+											Operand1=CVariableDerivedCharacterAttribute
+											{
+												Character Attribute=Derived Character Attributes/Game Scripting Variables/Fixt Probe Reported
+											}
+											Operator=
+											Operand2=CConstant
+											{
+												Constant Value=0
+											}
+										}
+										Character to get attributes from=Joan of Arc
+										Then=CMultipleActionsAction
+										{
+											Action=Array
+											{
+												Item Count=2
+												Action=CConditionalAction
+												{
+													Try Action=CCheckCategoryAction
+													{
+														Target Name=Joan of Arc
+														Category to check for=Enemy
+													}
+													Succeed Action=CMultipleActionsAction
+													{
+														Action=Array
+														{
+															Item Count=3
+															Action=CPrintCombatTextAction
+															{
+																Text to print=[PROBE] Joan of Arc is now counted as an enemy.
+																Character to show text to=Player1
+																Emphasize=1
+																Suppress Duplicates=0
+															}
+															Action=CAddCharacterModifierToCharacterAction
+															{
+																Modifier Description=
+																Modification is permanent=0
+																Character to modify=Player1
+																Modifiers=Array
+																{
+																	Item Count=1
+																	Modifier=CCharacterModifierDerivedAttribute
+																	{
+																		Modification Amount=CConstant
+																		{
+																			Constant Value=2048
+																		}
+																		Modification amount is a percent=0
+																		Allow Accumulation=1
+																		Derived character attribute to modify=Derived Character Attributes/Game Scripting Variables/Fixt Probe Enemy
+																	}
+																}
+																OPTIONAL Duration=
+																Expression Context=Player1
+															}
+															Action=CAddCharacterModifierToCharacterAction
+															{
+																Modifier Description=
+																Modification is permanent=0
+																Character to modify=Joan of Arc
+																Modifiers=Array
+																{
+																	Item Count=1
+																	Modifier=CCharacterModifierDerivedAttribute
+																	{
+																		Modification Amount=CConstant
+																		{
+																			Constant Value=1
+																		}
+																		Modification amount is a percent=0
+																		Allow Accumulation=1
+																		Derived character attribute to modify=Derived Character Attributes/Game Scripting Variables/Fixt Probe Reported
+																	}
+																}
+																OPTIONAL Duration=
+																Expression Context=Joan of Arc
+															}
+														}
+													}
+													Fail Action=
+													Return failure if the TryAction failes=0
+												}
+												Action=CConditionalAction
+												{
+													Try Action=CCheckCategoryAction
+													{
+														Target Name=Joan of Arc
+														Category to check for=Companion,Player Friend
+													}
+													Succeed Action=
+													Fail Action=CMultipleActionsAction
+													{
+														Action=Array
+														{
+															Item Count=3
+															Action=CPrintCombatTextAction
+															{
+																Text to print=[PROBE] Joan of Arc has left the party.
+																Character to show text to=Player1
+																Emphasize=1
+																Suppress Duplicates=0
+															}
+															Action=CAddCharacterModifierToCharacterAction
+															{
+																Modifier Description=
+																Modification is permanent=0
+																Character to modify=Player1
+																Modifiers=Array
+																{
+																	Item Count=1
+																	Modifier=CCharacterModifierDerivedAttribute
+																	{
+																		Modification Amount=CConstant
+																		{
+																			Constant Value=2048
+																		}
+																		Modification amount is a percent=0
+																		Allow Accumulation=1
+																		Derived character attribute to modify=Derived Character Attributes/Game Scripting Variables/Fixt Probe Left
+																	}
+																}
+																OPTIONAL Duration=
+																Expression Context=Player1
+															}
+															Action=CAddCharacterModifierToCharacterAction
+															{
+																Modifier Description=
+																Modification is permanent=0
+																Character to modify=Joan of Arc
+																Modifiers=Array
+																{
+																	Item Count=1
+																	Modifier=CCharacterModifierDerivedAttribute
+																	{
+																		Modification Amount=CConstant
+																		{
+																			Constant Value=1
+																		}
+																		Modification amount is a percent=0
+																		Allow Accumulation=1
+																		Derived character attribute to modify=Derived Character Attributes/Game Scripting Variables/Fixt Probe Reported
+																	}
+																}
+																OPTIONAL Duration=
+																Expression Context=Joan of Arc
+															}
+														}
+													}
+													Return failure if the TryAction failes=0
+												}
+											}
+										}
+										Else=
+									}
+									Delay Between Actions=1
+									Plus or Minus=0
+									Seconds Till Next Execute=1
+								}
+								Delay Between Adds=0
+							}
+							Action=CAddCharacterModifierToCharacterAction
+							{
+								Modifier Description=
+								Modification is permanent=0
+								Character to modify=Joan of Arc
+								Modifiers=Array
+								{
+									Item Count=1
+									Modifier=CCharacterModifierDerivedAttribute
+									{
+										Modification Amount=CConstant
+										{
+											Constant Value=1
+										}
+										Modification amount is a percent=0
+										Allow Accumulation=1
+										Derived character attribute to modify=Derived Character Attributes/Game Scripting Variables/Fixt Probe Armed
+									}
+								}
+								OPTIONAL Duration=
+								Expression Context=Joan of Arc
+							}
+						}
+					}
+					Else=
+				}
+				Else=
+				Return failure if the If failes=0
+			}
+			Action=CIfAction
+			{
+				If=CCheckExistenceAction
+				{
+					Name To Check For=Knight of Saladin
+					Desired Minimum Count=1
+				}
+				Then=CIfExpressionAction
+				{
+					If Expression=CIsEqualTo
+					{
+						Operand1=CVariableDerivedCharacterAttribute
+						{
+							Character Attribute=Derived Character Attributes/Game Scripting Variables/Fixt Probe Armed
+						}
+						Operator=
+						Operand2=CConstant
+						{
+							Constant Value=0
+						}
+					}
+					Character to get attributes from=Knight of Saladin
+					Then=CMultipleActionsAction
+					{
+						Action=Array
+						{
+							Item Count=3
+							Action=CAddAIAction
+							{
+								Target Name=Knight of Saladin
+								AI=CHandleMessageAI
+								{
+									Marked For Deletion=0
+									Publisher=
+									Message To Handle=GoToCombat
+									Action=CMultipleActionsAction
+									{
+										Action=Array
+										{
+											Item Count=2
+											Action=CPrintCombatTextAction
+											{
+												Text to print=[PROBE] Knight of Saladin was sent into combat.
+												Character to show text to=Player1
+												Emphasize=1
+												Suppress Duplicates=0
+											}
+											Action=CAddCharacterModifierToCharacterAction
+											{
+												Modifier Description=
+												Modification is permanent=0
+												Character to modify=Player1
+												Modifiers=Array
+												{
+													Item Count=1
+													Modifier=CCharacterModifierDerivedAttribute
+													{
+														Modification Amount=CConstant
+														{
+															Constant Value=4096
+														}
+														Modification amount is a percent=0
+														Allow Accumulation=1
+														Derived character attribute to modify=Derived Character Attributes/Game Scripting Variables/Fixt Probe GoToCombat
+													}
+												}
+												OPTIONAL Duration=
+												Expression Context=Player1
+											}
+										}
+									}
+								}
+								Delay Between Adds=0
+							}
+							Action=CAddAIAction
+							{
+								Target Name=Knight of Saladin
+								AI=CRepeatTimerTriggerAI
+								{
+									Marked For Deletion=0
+									Publisher=
+									Action=CIfExpressionAction
+									{
+										If Expression=CIsEqualTo
+										{
+											Operand1=CVariableDerivedCharacterAttribute
+											{
+												Character Attribute=Derived Character Attributes/Game Scripting Variables/Fixt Probe Reported
+											}
+											Operator=
+											Operand2=CConstant
+											{
+												Constant Value=0
+											}
+										}
+										Character to get attributes from=Knight of Saladin
+										Then=CMultipleActionsAction
+										{
+											Action=Array
+											{
+												Item Count=2
+												Action=CConditionalAction
+												{
+													Try Action=CCheckCategoryAction
+													{
+														Target Name=Knight of Saladin
+														Category to check for=Enemy
+													}
+													Succeed Action=CMultipleActionsAction
+													{
+														Action=Array
+														{
+															Item Count=3
+															Action=CPrintCombatTextAction
+															{
+																Text to print=[PROBE] Knight of Saladin is now counted as an enemy.
+																Character to show text to=Player1
+																Emphasize=1
+																Suppress Duplicates=0
+															}
+															Action=CAddCharacterModifierToCharacterAction
+															{
+																Modifier Description=
+																Modification is permanent=0
+																Character to modify=Player1
+																Modifiers=Array
+																{
+																	Item Count=1
+																	Modifier=CCharacterModifierDerivedAttribute
+																	{
+																		Modification Amount=CConstant
+																		{
+																			Constant Value=4096
+																		}
+																		Modification amount is a percent=0
+																		Allow Accumulation=1
+																		Derived character attribute to modify=Derived Character Attributes/Game Scripting Variables/Fixt Probe Enemy
+																	}
+																}
+																OPTIONAL Duration=
+																Expression Context=Player1
+															}
+															Action=CAddCharacterModifierToCharacterAction
+															{
+																Modifier Description=
+																Modification is permanent=0
+																Character to modify=Knight of Saladin
+																Modifiers=Array
+																{
+																	Item Count=1
+																	Modifier=CCharacterModifierDerivedAttribute
+																	{
+																		Modification Amount=CConstant
+																		{
+																			Constant Value=1
+																		}
+																		Modification amount is a percent=0
+																		Allow Accumulation=1
+																		Derived character attribute to modify=Derived Character Attributes/Game Scripting Variables/Fixt Probe Reported
+																	}
+																}
+																OPTIONAL Duration=
+																Expression Context=Knight of Saladin
+															}
+														}
+													}
+													Fail Action=
+													Return failure if the TryAction failes=0
+												}
+												Action=CConditionalAction
+												{
+													Try Action=CCheckCategoryAction
+													{
+														Target Name=Knight of Saladin
+														Category to check for=Companion,Player Friend
+													}
+													Succeed Action=
+													Fail Action=CMultipleActionsAction
+													{
+														Action=Array
+														{
+															Item Count=3
+															Action=CPrintCombatTextAction
+															{
+																Text to print=[PROBE] Knight of Saladin has left the party.
+																Character to show text to=Player1
+																Emphasize=1
+																Suppress Duplicates=0
+															}
+															Action=CAddCharacterModifierToCharacterAction
+															{
+																Modifier Description=
+																Modification is permanent=0
+																Character to modify=Player1
+																Modifiers=Array
+																{
+																	Item Count=1
+																	Modifier=CCharacterModifierDerivedAttribute
+																	{
+																		Modification Amount=CConstant
+																		{
+																			Constant Value=4096
+																		}
+																		Modification amount is a percent=0
+																		Allow Accumulation=1
+																		Derived character attribute to modify=Derived Character Attributes/Game Scripting Variables/Fixt Probe Left
+																	}
+																}
+																OPTIONAL Duration=
+																Expression Context=Player1
+															}
+															Action=CAddCharacterModifierToCharacterAction
+															{
+																Modifier Description=
+																Modification is permanent=0
+																Character to modify=Knight of Saladin
+																Modifiers=Array
+																{
+																	Item Count=1
+																	Modifier=CCharacterModifierDerivedAttribute
+																	{
+																		Modification Amount=CConstant
+																		{
+																			Constant Value=1
+																		}
+																		Modification amount is a percent=0
+																		Allow Accumulation=1
+																		Derived character attribute to modify=Derived Character Attributes/Game Scripting Variables/Fixt Probe Reported
+																	}
+																}
+																OPTIONAL Duration=
+																Expression Context=Knight of Saladin
+															}
+														}
+													}
+													Return failure if the TryAction failes=0
+												}
+											}
+										}
+										Else=
+									}
+									Delay Between Actions=1
+									Plus or Minus=0
+									Seconds Till Next Execute=1
+								}
+								Delay Between Adds=0
+							}
+							Action=CAddCharacterModifierToCharacterAction
+							{
+								Modifier Description=
+								Modification is permanent=0
+								Character to modify=Knight of Saladin
+								Modifiers=Array
+								{
+									Item Count=1
+									Modifier=CCharacterModifierDerivedAttribute
+									{
+										Modification Amount=CConstant
+										{
+											Constant Value=1
+										}
+										Modification amount is a percent=0
+										Allow Accumulation=1
+										Derived character attribute to modify=Derived Character Attributes/Game Scripting Variables/Fixt Probe Armed
+									}
+								}
+								OPTIONAL Duration=
+								Expression Context=Knight of Saladin
+							}
+						}
+					}
+					Else=
+				}
+				Else=
+				Return failure if the If failes=0
+			}
+			Action=CIfAction
+			{
+				If=CCheckExistenceAction
+				{
+					Name To Check For=Lost Knight
+					Desired Minimum Count=1
+				}
+				Then=CIfExpressionAction
+				{
+					If Expression=CIsEqualTo
+					{
+						Operand1=CVariableDerivedCharacterAttribute
+						{
+							Character Attribute=Derived Character Attributes/Game Scripting Variables/Fixt Probe Armed
+						}
+						Operator=
+						Operand2=CConstant
+						{
+							Constant Value=0
+						}
+					}
+					Character to get attributes from=Lost Knight
+					Then=CMultipleActionsAction
+					{
+						Action=Array
+						{
+							Item Count=3
+							Action=CAddAIAction
+							{
+								Target Name=Lost Knight
+								AI=CHandleMessageAI
+								{
+									Marked For Deletion=0
+									Publisher=
+									Message To Handle=GoToCombat
+									Action=CMultipleActionsAction
+									{
+										Action=Array
+										{
+											Item Count=2
+											Action=CPrintCombatTextAction
+											{
+												Text to print=[PROBE] Lost Knight was sent into combat.
+												Character to show text to=Player1
+												Emphasize=1
+												Suppress Duplicates=0
+											}
+											Action=CAddCharacterModifierToCharacterAction
+											{
+												Modifier Description=
+												Modification is permanent=0
+												Character to modify=Player1
+												Modifiers=Array
+												{
+													Item Count=1
+													Modifier=CCharacterModifierDerivedAttribute
+													{
+														Modification Amount=CConstant
+														{
+															Constant Value=8192
+														}
+														Modification amount is a percent=0
+														Allow Accumulation=1
+														Derived character attribute to modify=Derived Character Attributes/Game Scripting Variables/Fixt Probe GoToCombat
+													}
+												}
+												OPTIONAL Duration=
+												Expression Context=Player1
+											}
+										}
+									}
+								}
+								Delay Between Adds=0
+							}
+							Action=CAddAIAction
+							{
+								Target Name=Lost Knight
+								AI=CRepeatTimerTriggerAI
+								{
+									Marked For Deletion=0
+									Publisher=
+									Action=CIfExpressionAction
+									{
+										If Expression=CIsEqualTo
+										{
+											Operand1=CVariableDerivedCharacterAttribute
+											{
+												Character Attribute=Derived Character Attributes/Game Scripting Variables/Fixt Probe Reported
+											}
+											Operator=
+											Operand2=CConstant
+											{
+												Constant Value=0
+											}
+										}
+										Character to get attributes from=Lost Knight
+										Then=CMultipleActionsAction
+										{
+											Action=Array
+											{
+												Item Count=2
+												Action=CConditionalAction
+												{
+													Try Action=CCheckCategoryAction
+													{
+														Target Name=Lost Knight
+														Category to check for=Enemy
+													}
+													Succeed Action=CMultipleActionsAction
+													{
+														Action=Array
+														{
+															Item Count=3
+															Action=CPrintCombatTextAction
+															{
+																Text to print=[PROBE] Lost Knight is now counted as an enemy.
+																Character to show text to=Player1
+																Emphasize=1
+																Suppress Duplicates=0
+															}
+															Action=CAddCharacterModifierToCharacterAction
+															{
+																Modifier Description=
+																Modification is permanent=0
+																Character to modify=Player1
+																Modifiers=Array
+																{
+																	Item Count=1
+																	Modifier=CCharacterModifierDerivedAttribute
+																	{
+																		Modification Amount=CConstant
+																		{
+																			Constant Value=8192
+																		}
+																		Modification amount is a percent=0
+																		Allow Accumulation=1
+																		Derived character attribute to modify=Derived Character Attributes/Game Scripting Variables/Fixt Probe Enemy
+																	}
+																}
+																OPTIONAL Duration=
+																Expression Context=Player1
+															}
+															Action=CAddCharacterModifierToCharacterAction
+															{
+																Modifier Description=
+																Modification is permanent=0
+																Character to modify=Lost Knight
+																Modifiers=Array
+																{
+																	Item Count=1
+																	Modifier=CCharacterModifierDerivedAttribute
+																	{
+																		Modification Amount=CConstant
+																		{
+																			Constant Value=1
+																		}
+																		Modification amount is a percent=0
+																		Allow Accumulation=1
+																		Derived character attribute to modify=Derived Character Attributes/Game Scripting Variables/Fixt Probe Reported
+																	}
+																}
+																OPTIONAL Duration=
+																Expression Context=Lost Knight
+															}
+														}
+													}
+													Fail Action=
+													Return failure if the TryAction failes=0
+												}
+												Action=CConditionalAction
+												{
+													Try Action=CCheckCategoryAction
+													{
+														Target Name=Lost Knight
+														Category to check for=Companion,Player Friend
+													}
+													Succeed Action=
+													Fail Action=CMultipleActionsAction
+													{
+														Action=Array
+														{
+															Item Count=3
+															Action=CPrintCombatTextAction
+															{
+																Text to print=[PROBE] Lost Knight has left the party.
+																Character to show text to=Player1
+																Emphasize=1
+																Suppress Duplicates=0
+															}
+															Action=CAddCharacterModifierToCharacterAction
+															{
+																Modifier Description=
+																Modification is permanent=0
+																Character to modify=Player1
+																Modifiers=Array
+																{
+																	Item Count=1
+																	Modifier=CCharacterModifierDerivedAttribute
+																	{
+																		Modification Amount=CConstant
+																		{
+																			Constant Value=8192
+																		}
+																		Modification amount is a percent=0
+																		Allow Accumulation=1
+																		Derived character attribute to modify=Derived Character Attributes/Game Scripting Variables/Fixt Probe Left
+																	}
+																}
+																OPTIONAL Duration=
+																Expression Context=Player1
+															}
+															Action=CAddCharacterModifierToCharacterAction
+															{
+																Modifier Description=
+																Modification is permanent=0
+																Character to modify=Lost Knight
+																Modifiers=Array
+																{
+																	Item Count=1
+																	Modifier=CCharacterModifierDerivedAttribute
+																	{
+																		Modification Amount=CConstant
+																		{
+																			Constant Value=1
+																		}
+																		Modification amount is a percent=0
+																		Allow Accumulation=1
+																		Derived character attribute to modify=Derived Character Attributes/Game Scripting Variables/Fixt Probe Reported
+																	}
+																}
+																OPTIONAL Duration=
+																Expression Context=Lost Knight
+															}
+														}
+													}
+													Return failure if the TryAction failes=0
+												}
+											}
+										}
+										Else=
+									}
+									Delay Between Actions=1
+									Plus or Minus=0
+									Seconds Till Next Execute=1
+								}
+								Delay Between Adds=0
+							}
+							Action=CAddCharacterModifierToCharacterAction
+							{
+								Modifier Description=
+								Modification is permanent=0
+								Character to modify=Lost Knight
+								Modifiers=Array
+								{
+									Item Count=1
+									Modifier=CCharacterModifierDerivedAttribute
+									{
+										Modification Amount=CConstant
+										{
+											Constant Value=1
+										}
+										Modification amount is a percent=0
+										Allow Accumulation=1
+										Derived character attribute to modify=Derived Character Attributes/Game Scripting Variables/Fixt Probe Armed
+									}
+								}
+								OPTIONAL Duration=
+								Expression Context=Lost Knight
+							}
+						}
+					}
+					Else=
+				}
+				Else=
+				Return failure if the If failes=0
+			}
+			Action=CIfAction
+			{
+				If=CCheckExistenceAction
+				{
+					Name To Check For=Sir Roger Templeton
+					Desired Minimum Count=1
+				}
+				Then=CIfExpressionAction
+				{
+					If Expression=CIsEqualTo
+					{
+						Operand1=CVariableDerivedCharacterAttribute
+						{
+							Character Attribute=Derived Character Attributes/Game Scripting Variables/Fixt Probe Armed
+						}
+						Operator=
+						Operand2=CConstant
+						{
+							Constant Value=0
+						}
+					}
+					Character to get attributes from=Sir Roger Templeton
+					Then=CMultipleActionsAction
+					{
+						Action=Array
+						{
+							Item Count=3
+							Action=CAddAIAction
+							{
+								Target Name=Sir Roger Templeton
+								AI=CHandleMessageAI
+								{
+									Marked For Deletion=0
+									Publisher=
+									Message To Handle=GoToCombat
+									Action=CMultipleActionsAction
+									{
+										Action=Array
+										{
+											Item Count=2
+											Action=CPrintCombatTextAction
+											{
+												Text to print=[PROBE] Sir Roger Templeton was sent into combat.
+												Character to show text to=Player1
+												Emphasize=1
+												Suppress Duplicates=0
+											}
+											Action=CAddCharacterModifierToCharacterAction
+											{
+												Modifier Description=
+												Modification is permanent=0
+												Character to modify=Player1
+												Modifiers=Array
+												{
+													Item Count=1
+													Modifier=CCharacterModifierDerivedAttribute
+													{
+														Modification Amount=CConstant
+														{
+															Constant Value=16384
+														}
+														Modification amount is a percent=0
+														Allow Accumulation=1
+														Derived character attribute to modify=Derived Character Attributes/Game Scripting Variables/Fixt Probe GoToCombat
+													}
+												}
+												OPTIONAL Duration=
+												Expression Context=Player1
+											}
+										}
+									}
+								}
+								Delay Between Adds=0
+							}
+							Action=CAddAIAction
+							{
+								Target Name=Sir Roger Templeton
+								AI=CRepeatTimerTriggerAI
+								{
+									Marked For Deletion=0
+									Publisher=
+									Action=CIfExpressionAction
+									{
+										If Expression=CIsEqualTo
+										{
+											Operand1=CVariableDerivedCharacterAttribute
+											{
+												Character Attribute=Derived Character Attributes/Game Scripting Variables/Fixt Probe Reported
+											}
+											Operator=
+											Operand2=CConstant
+											{
+												Constant Value=0
+											}
+										}
+										Character to get attributes from=Sir Roger Templeton
+										Then=CMultipleActionsAction
+										{
+											Action=Array
+											{
+												Item Count=2
+												Action=CConditionalAction
+												{
+													Try Action=CCheckCategoryAction
+													{
+														Target Name=Sir Roger Templeton
+														Category to check for=Enemy
+													}
+													Succeed Action=CMultipleActionsAction
+													{
+														Action=Array
+														{
+															Item Count=3
+															Action=CPrintCombatTextAction
+															{
+																Text to print=[PROBE] Sir Roger Templeton is now counted as an enemy.
+																Character to show text to=Player1
+																Emphasize=1
+																Suppress Duplicates=0
+															}
+															Action=CAddCharacterModifierToCharacterAction
+															{
+																Modifier Description=
+																Modification is permanent=0
+																Character to modify=Player1
+																Modifiers=Array
+																{
+																	Item Count=1
+																	Modifier=CCharacterModifierDerivedAttribute
+																	{
+																		Modification Amount=CConstant
+																		{
+																			Constant Value=16384
+																		}
+																		Modification amount is a percent=0
+																		Allow Accumulation=1
+																		Derived character attribute to modify=Derived Character Attributes/Game Scripting Variables/Fixt Probe Enemy
+																	}
+																}
+																OPTIONAL Duration=
+																Expression Context=Player1
+															}
+															Action=CAddCharacterModifierToCharacterAction
+															{
+																Modifier Description=
+																Modification is permanent=0
+																Character to modify=Sir Roger Templeton
+																Modifiers=Array
+																{
+																	Item Count=1
+																	Modifier=CCharacterModifierDerivedAttribute
+																	{
+																		Modification Amount=CConstant
+																		{
+																			Constant Value=1
+																		}
+																		Modification amount is a percent=0
+																		Allow Accumulation=1
+																		Derived character attribute to modify=Derived Character Attributes/Game Scripting Variables/Fixt Probe Reported
+																	}
+																}
+																OPTIONAL Duration=
+																Expression Context=Sir Roger Templeton
+															}
+														}
+													}
+													Fail Action=
+													Return failure if the TryAction failes=0
+												}
+												Action=CConditionalAction
+												{
+													Try Action=CCheckCategoryAction
+													{
+														Target Name=Sir Roger Templeton
+														Category to check for=Companion,Player Friend
+													}
+													Succeed Action=
+													Fail Action=CMultipleActionsAction
+													{
+														Action=Array
+														{
+															Item Count=3
+															Action=CPrintCombatTextAction
+															{
+																Text to print=[PROBE] Sir Roger Templeton has left the party.
+																Character to show text to=Player1
+																Emphasize=1
+																Suppress Duplicates=0
+															}
+															Action=CAddCharacterModifierToCharacterAction
+															{
+																Modifier Description=
+																Modification is permanent=0
+																Character to modify=Player1
+																Modifiers=Array
+																{
+																	Item Count=1
+																	Modifier=CCharacterModifierDerivedAttribute
+																	{
+																		Modification Amount=CConstant
+																		{
+																			Constant Value=16384
+																		}
+																		Modification amount is a percent=0
+																		Allow Accumulation=1
+																		Derived character attribute to modify=Derived Character Attributes/Game Scripting Variables/Fixt Probe Left
+																	}
+																}
+																OPTIONAL Duration=
+																Expression Context=Player1
+															}
+															Action=CAddCharacterModifierToCharacterAction
+															{
+																Modifier Description=
+																Modification is permanent=0
+																Character to modify=Sir Roger Templeton
+																Modifiers=Array
+																{
+																	Item Count=1
+																	Modifier=CCharacterModifierDerivedAttribute
+																	{
+																		Modification Amount=CConstant
+																		{
+																			Constant Value=1
+																		}
+																		Modification amount is a percent=0
+																		Allow Accumulation=1
+																		Derived character attribute to modify=Derived Character Attributes/Game Scripting Variables/Fixt Probe Reported
+																	}
+																}
+																OPTIONAL Duration=
+																Expression Context=Sir Roger Templeton
+															}
+														}
+													}
+													Return failure if the TryAction failes=0
+												}
+											}
+										}
+										Else=
+									}
+									Delay Between Actions=1
+									Plus or Minus=0
+									Seconds Till Next Execute=1
+								}
+								Delay Between Adds=0
+							}
+							Action=CAddCharacterModifierToCharacterAction
+							{
+								Modifier Description=
+								Modification is permanent=0
+								Character to modify=Sir Roger Templeton
+								Modifiers=Array
+								{
+									Item Count=1
+									Modifier=CCharacterModifierDerivedAttribute
+									{
+										Modification Amount=CConstant
+										{
+											Constant Value=1
+										}
+										Modification amount is a percent=0
+										Allow Accumulation=1
+										Derived character attribute to modify=Derived Character Attributes/Game Scripting Variables/Fixt Probe Armed
+									}
+								}
+								OPTIONAL Duration=
+								Expression Context=Sir Roger Templeton
+							}
+						}
+					}
+					Else=
+				}
+				Else=
+				Return failure if the If failes=0
+			}
+			Action=CIfAction
+			{
+				If=CCheckExistenceAction
+				{
+					Name To Check For=Trapped Conquistador
+					Desired Minimum Count=1
+				}
+				Then=CIfExpressionAction
+				{
+					If Expression=CIsEqualTo
+					{
+						Operand1=CVariableDerivedCharacterAttribute
+						{
+							Character Attribute=Derived Character Attributes/Game Scripting Variables/Fixt Probe Armed
+						}
+						Operator=
+						Operand2=CConstant
+						{
+							Constant Value=0
+						}
+					}
+					Character to get attributes from=Trapped Conquistador
+					Then=CMultipleActionsAction
+					{
+						Action=Array
+						{
+							Item Count=3
+							Action=CAddAIAction
+							{
+								Target Name=Trapped Conquistador
+								AI=CHandleMessageAI
+								{
+									Marked For Deletion=0
+									Publisher=
+									Message To Handle=GoToCombat
+									Action=CMultipleActionsAction
+									{
+										Action=Array
+										{
+											Item Count=2
+											Action=CPrintCombatTextAction
+											{
+												Text to print=[PROBE] Trapped Conquistador was sent into combat.
+												Character to show text to=Player1
+												Emphasize=1
+												Suppress Duplicates=0
+											}
+											Action=CAddCharacterModifierToCharacterAction
+											{
+												Modifier Description=
+												Modification is permanent=0
+												Character to modify=Player1
+												Modifiers=Array
+												{
+													Item Count=1
+													Modifier=CCharacterModifierDerivedAttribute
+													{
+														Modification Amount=CConstant
+														{
+															Constant Value=32768
+														}
+														Modification amount is a percent=0
+														Allow Accumulation=1
+														Derived character attribute to modify=Derived Character Attributes/Game Scripting Variables/Fixt Probe GoToCombat
+													}
+												}
+												OPTIONAL Duration=
+												Expression Context=Player1
+											}
+										}
+									}
+								}
+								Delay Between Adds=0
+							}
+							Action=CAddAIAction
+							{
+								Target Name=Trapped Conquistador
+								AI=CRepeatTimerTriggerAI
+								{
+									Marked For Deletion=0
+									Publisher=
+									Action=CIfExpressionAction
+									{
+										If Expression=CIsEqualTo
+										{
+											Operand1=CVariableDerivedCharacterAttribute
+											{
+												Character Attribute=Derived Character Attributes/Game Scripting Variables/Fixt Probe Reported
+											}
+											Operator=
+											Operand2=CConstant
+											{
+												Constant Value=0
+											}
+										}
+										Character to get attributes from=Trapped Conquistador
+										Then=CMultipleActionsAction
+										{
+											Action=Array
+											{
+												Item Count=2
+												Action=CConditionalAction
+												{
+													Try Action=CCheckCategoryAction
+													{
+														Target Name=Trapped Conquistador
+														Category to check for=Enemy
+													}
+													Succeed Action=CMultipleActionsAction
+													{
+														Action=Array
+														{
+															Item Count=3
+															Action=CPrintCombatTextAction
+															{
+																Text to print=[PROBE] Trapped Conquistador is now counted as an enemy.
+																Character to show text to=Player1
+																Emphasize=1
+																Suppress Duplicates=0
+															}
+															Action=CAddCharacterModifierToCharacterAction
+															{
+																Modifier Description=
+																Modification is permanent=0
+																Character to modify=Player1
+																Modifiers=Array
+																{
+																	Item Count=1
+																	Modifier=CCharacterModifierDerivedAttribute
+																	{
+																		Modification Amount=CConstant
+																		{
+																			Constant Value=32768
+																		}
+																		Modification amount is a percent=0
+																		Allow Accumulation=1
+																		Derived character attribute to modify=Derived Character Attributes/Game Scripting Variables/Fixt Probe Enemy
+																	}
+																}
+																OPTIONAL Duration=
+																Expression Context=Player1
+															}
+															Action=CAddCharacterModifierToCharacterAction
+															{
+																Modifier Description=
+																Modification is permanent=0
+																Character to modify=Trapped Conquistador
+																Modifiers=Array
+																{
+																	Item Count=1
+																	Modifier=CCharacterModifierDerivedAttribute
+																	{
+																		Modification Amount=CConstant
+																		{
+																			Constant Value=1
+																		}
+																		Modification amount is a percent=0
+																		Allow Accumulation=1
+																		Derived character attribute to modify=Derived Character Attributes/Game Scripting Variables/Fixt Probe Reported
+																	}
+																}
+																OPTIONAL Duration=
+																Expression Context=Trapped Conquistador
+															}
+														}
+													}
+													Fail Action=
+													Return failure if the TryAction failes=0
+												}
+												Action=CConditionalAction
+												{
+													Try Action=CCheckCategoryAction
+													{
+														Target Name=Trapped Conquistador
+														Category to check for=Companion,Player Friend
+													}
+													Succeed Action=
+													Fail Action=CMultipleActionsAction
+													{
+														Action=Array
+														{
+															Item Count=3
+															Action=CPrintCombatTextAction
+															{
+																Text to print=[PROBE] Trapped Conquistador has left the party.
+																Character to show text to=Player1
+																Emphasize=1
+																Suppress Duplicates=0
+															}
+															Action=CAddCharacterModifierToCharacterAction
+															{
+																Modifier Description=
+																Modification is permanent=0
+																Character to modify=Player1
+																Modifiers=Array
+																{
+																	Item Count=1
+																	Modifier=CCharacterModifierDerivedAttribute
+																	{
+																		Modification Amount=CConstant
+																		{
+																			Constant Value=32768
+																		}
+																		Modification amount is a percent=0
+																		Allow Accumulation=1
+																		Derived character attribute to modify=Derived Character Attributes/Game Scripting Variables/Fixt Probe Left
+																	}
+																}
+																OPTIONAL Duration=
+																Expression Context=Player1
+															}
+															Action=CAddCharacterModifierToCharacterAction
+															{
+																Modifier Description=
+																Modification is permanent=0
+																Character to modify=Trapped Conquistador
+																Modifiers=Array
+																{
+																	Item Count=1
+																	Modifier=CCharacterModifierDerivedAttribute
+																	{
+																		Modification Amount=CConstant
+																		{
+																			Constant Value=1
+																		}
+																		Modification amount is a percent=0
+																		Allow Accumulation=1
+																		Derived character attribute to modify=Derived Character Attributes/Game Scripting Variables/Fixt Probe Reported
+																	}
+																}
+																OPTIONAL Duration=
+																Expression Context=Trapped Conquistador
+															}
+														}
+													}
+													Return failure if the TryAction failes=0
+												}
+											}
+										}
+										Else=
+									}
+									Delay Between Actions=1
+									Plus or Minus=0
+									Seconds Till Next Execute=1
+								}
+								Delay Between Adds=0
+							}
+							Action=CAddCharacterModifierToCharacterAction
+							{
+								Modifier Description=
+								Modification is permanent=0
+								Character to modify=Trapped Conquistador
+								Modifiers=Array
+								{
+									Item Count=1
+									Modifier=CCharacterModifierDerivedAttribute
+									{
+										Modification Amount=CConstant
+										{
+											Constant Value=1
+										}
+										Modification amount is a percent=0
+										Allow Accumulation=1
+										Derived character attribute to modify=Derived Character Attributes/Game Scripting Variables/Fixt Probe Armed
+									}
+								}
+								OPTIONAL Duration=
+								Expression Context=Trapped Conquistador
+							}
+						}
+					}
+					Else=
+				}
+				Else=
+				Return failure if the If failes=0
+			}
+			Action=CPrintCombatTextAction
+			{
+				Text to print=Probe armed on every companion here.
+				Character to show text to=Player1
+				Emphasize=1
+				Suppress Duplicates=0
+			}
+		}
+	}
+}

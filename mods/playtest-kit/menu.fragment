@@ -51,6 +51,10 @@ Reply Text=Weapon models under test.
 Go to node ID=9010 weapon models
 
 Requirement=!None
+Reply Text=Companion inventory probe.
+Go to node ID=9020 companion inventory
+
+Requirement=!None
 Reply Text=Nothing more.
 Go to node ID=
 Icon=Exit Icon
@@ -2733,3 +2737,146 @@ Requirement=!None
 Reply Text=Back.
 Go to node ID=9010 weapon models
 Icon=Exit Icon
+------------------------------------------------------------
+Node ID=9020 companion inventory
+Text=Fernand must be in your party. Give, then select, then fight something and read the combat log.
+Should Have Voiceover=0
+
+Requirement=!None
+Reply Text=Give Fernand the Probe Cudgel. (built like his own mace, always 77 damage)
+Go to node ID=9020 companion inventory
+Custom Action=CActionGiveStandardInventoryItem
+{
+Who to give to=Distressed Sailor
+Delete Trigger=0
+Notify Player=0
+Inventory Item To Give=Inventory/Specific Item Cans/Misc Items/Playtest Fernand Probe
+Additions to add=Array
+{
+Item Count=0
+}
+}
+
+Requirement=!None
+Reply Text=Give Fernand the Scorching Blade. (a real player sword)
+Go to node ID=9020 companion inventory
+Custom Action=CActionGiveStandardInventoryItem
+{
+Who to give to=Distressed Sailor
+Delete Trigger=0
+Notify Player=0
+Inventory Item To Give=Inventory/Specific Item Cans/Unique Magic Items/Sword of Fire
+Additions to add=Array
+{
+Item Count=0
+}
+}
+
+Requirement=!None
+Reply Text=What does Fernand carry?
+Go to node ID=9020 companion inventory
+Custom Action=CMultipleActionsAction
+{
+Action=Array
+{
+Item Count=2
+Action=CIfAction
+{
+If=CActionCheckForInventoryItem
+{
+Who to give check=Distressed Sailor
+Inventory Item To Check For=Inventory/Specific Item Cans/Misc Items/Playtest Fernand Probe
+}
+Then=CPrintCombatTextAction
+{
+Text to print=PROBE: Fernand carries the Probe Cudgel.
+Character to show text to=Player1
+Emphasize=0
+Suppress Duplicates=0
+}
+Else=CPrintCombatTextAction
+{
+Text to print=PROBE: Fernand does not carry the Probe Cudgel.
+Character to show text to=Player1
+Emphasize=0
+Suppress Duplicates=0
+}
+Return failure if the If failes=0
+}
+Action=CIfAction
+{
+If=CActionCheckForInventoryItem
+{
+Who to give check=Distressed Sailor
+Inventory Item To Check For=Inventory/Specific Item Cans/Unique Magic Items/Sword of Fire
+}
+Then=CPrintCombatTextAction
+{
+Text to print=PROBE: Fernand carries the Scorching Blade.
+Character to show text to=Player1
+Emphasize=0
+Suppress Duplicates=0
+}
+Else=CPrintCombatTextAction
+{
+Text to print=PROBE: Fernand does not carry the Scorching Blade.
+Character to show text to=Player1
+Emphasize=0
+Suppress Duplicates=0
+}
+Return failure if the If failes=0
+}
+}
+}
+
+Requirement=!None
+Reply Text=Fernand: select slot 0. (his own mace)
+Go to node ID=9020 companion inventory
+Custom Action=CActionSelectInventoryItemSlot
+{
+Character to select item=Distressed Sailor
+Inventory Slot To Select=0
+}
+
+Requirement=!None
+Reply Text=Fernand: select slot 1.
+Go to node ID=9020 companion inventory
+Custom Action=CActionSelectInventoryItemSlot
+{
+Character to select item=Distressed Sailor
+Inventory Slot To Select=1
+}
+
+Requirement=!None
+Reply Text=Fernand: select slot 2.
+Go to node ID=9020 companion inventory
+Custom Action=CActionSelectInventoryItemSlot
+{
+Character to select item=Distressed Sailor
+Inventory Slot To Select=2
+}
+
+Requirement=!None
+Reply Text=Take both back from Fernand.
+Go to node ID=9020 companion inventory
+Custom Action=CMultipleActionsAction
+{
+Action=Array
+{
+Item Count=2
+Action=CActionRemoveInventoryItem
+{
+Who to remove from=Distressed Sailor
+Inventory Item To remove=Inventory/Specific Item Cans/Misc Items/Playtest Fernand Probe
+}
+Action=CActionRemoveInventoryItem
+{
+Who to remove from=Distressed Sailor
+Inventory Item To remove=Inventory/Specific Item Cans/Unique Magic Items/Sword of Fire
+}
+}
+}
+
+Requirement=!None
+Reply Text=Back.
+Go to node ID=9000 playtest menu
