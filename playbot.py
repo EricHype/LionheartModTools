@@ -619,7 +619,7 @@ def centre_on_player(tries=4, verify=True):
     raise RuntimeError("could not centre the camera on the player")
 
 
-def walk_to(name, on_conversation=None, steps=30, near=120, spawns_at=None):
+def walk_to(name, on_conversation=None, steps=30, near=120, spawns_at=None, reply_wait=6):
     """Walk the player toward a named entity until it is on screen within `near` game pixels' reach of being
     clicked, re-reading positions from a save every step (the camera does not follow; centre_on_player brings it
     back). If a conversation opens on the way, `on_conversation(replies)` is called to answer it; without one the
@@ -645,7 +645,7 @@ def walk_to(name, on_conversation=None, steps=30, near=120, spawns_at=None):
         cx, cy = gx + (ex - gx) * k, gy + (ey - gy) * k
         step("walking toward %s: %d game px away; clicking %d, %d" % (name, dist, cx, cy))
         click(*at(min(max(cx, 20), 780), min(max(cy, 30), 390)))     # clear of the HUD's top edge
-        for _ in range(6):
+        for _ in range(reply_wait):        # a scene can hold the player this long before its conversation opens
             wait(1)
             rs = replies()
             if rs:
