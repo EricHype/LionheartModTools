@@ -22,6 +22,10 @@ SKIP_FOLDERS = ("Test Maps", "Multiplayer", "Global")
 PAGE = 10
 ROOT = "9100 go anywhere"
 
+# Named places that are not spawn points, for the play bot: a teleport names any level part (the Fixt crypt QA).
+EXTRA = {"Levels/4 Crypt/7 Doomed Plateau.zax": ["Fixt Bonecaller ground", "Fixt claim Bonewright", "Fixt claim Sergeant",
+                                                "Joan large skeleton2 bottom goto", "Fixt herald ring 9 meets you"]}
+
 
 def spawn_points(t):
     out = []
@@ -70,7 +74,11 @@ def main():
             folder = n.split("/")[1]
             if folder in SKIP_FOLDERS:
                 continue
-            sp = spawn_points(z.read(n).decode("latin-1"))
+            t = z.read(n).decode("latin-1")
+            sp = spawn_points(t)
+            for extra in EXTRA.get(n, []):
+                assert "\t\t\tName=" + extra + CR in t, extra
+                sp.append(extra)
             if sp:
                 acts.setdefault(folder, []).append((n[len("Levels/"):-len(".zax")], sp))
     nodes, act_replies, count = [], [], 0

@@ -9852,6 +9852,62 @@ Warp Behavior=
 }
 
 Requirement=!None
+Reply Text=Fixt Bonecaller ground
+Go to node ID=
+Custom Action=CTeleportAction
+{
+Return to map=definitely soon
+New Map Name=4 Crypt/7 Doomed Plateau
+New Location=Fixt Bonecaller ground
+Who To Switch=$Instigator
+Relative Position=0
+Ignore Party Ready Rules=1
+Warp Behavior=
+}
+
+Requirement=!None
+Reply Text=Fixt claim Bonewright
+Go to node ID=
+Custom Action=CTeleportAction
+{
+Return to map=definitely soon
+New Map Name=4 Crypt/7 Doomed Plateau
+New Location=Fixt claim Bonewright
+Who To Switch=$Instigator
+Relative Position=0
+Ignore Party Ready Rules=1
+Warp Behavior=
+}
+
+Requirement=!None
+Reply Text=Fixt claim Sergeant
+Go to node ID=
+Custom Action=CTeleportAction
+{
+Return to map=definitely soon
+New Map Name=4 Crypt/7 Doomed Plateau
+New Location=Fixt claim Sergeant
+Who To Switch=$Instigator
+Relative Position=0
+Ignore Party Ready Rules=1
+Warp Behavior=
+}
+
+Requirement=!None
+Reply Text=Joan large skeleton2 bottom goto
+Go to node ID=
+Custom Action=CTeleportAction
+{
+Return to map=definitely soon
+New Map Name=4 Crypt/7 Doomed Plateau
+New Location=Joan large skeleton2 bottom goto
+Who To Switch=$Instigator
+Relative Position=0
+Ignore Party Ready Rules=1
+Warp Behavior=
+}
+
+Requirement=!None
 Reply Text=Back.
 Go to node ID=9104 4 Crypt p1
 
