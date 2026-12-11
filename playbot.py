@@ -120,15 +120,43 @@ def chime(kind):
         winsound.Beep(f, ms) if f else time.sleep(ms / 1000)
 
 
+MIN_FREE_MB = 3000
+
+
+class LowMemory(RuntimeError):
+    pass
+
+
+class _MEMORYSTATUSEX(ctypes.Structure):
+    _fields_ = [("dwLength", wt.DWORD), ("dwMemoryLoad", wt.DWORD), ("ullTotalPhys", ctypes.c_ulonglong),
+                ("ullAvailPhys", ctypes.c_ulonglong), ("ullTotalPageFile", ctypes.c_ulonglong),
+                ("ullAvailPageFile", ctypes.c_ulonglong), ("ullTotalVirtual", ctypes.c_ulonglong),
+                ("ullAvailVirtual", ctypes.c_ulonglong), ("ullAvailExtendedVirtual", ctypes.c_ulonglong)]
+
+
+def free_memory_mb():
+    """Available physical memory, in MB."""
+    m = _MEMORYSTATUSEX()
+    m.dwLength = ctypes.sizeof(m)
+    ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(m))
+    return m.ullAvailPhys // (1024 * 1024)
+
+
 class run:
     """A test run: `with playbot.run("herald walks up", minutes=6): ...`. Chimes at the start and end, logs, and on any
     failure or a stop closes the game so it is never left half-driven."""
 
-    def __init__(self, name, minutes=5):
-        self.name, self.minutes = name, minutes
+    def __init__(self, name, minutes=5, min_free_mb=MIN_FREE_MB):
+        self.name, self.minutes, self.min_free_mb = name, minutes, min_free_mb
 
     def __enter__(self):
         global _deadline, _last_cursor
+        free = free_memory_mb()
+        if free < self.min_free_mb:
+            log("NOT STARTED %s: %d MB free, %d needed -- the game and the screen grabs need room, and a run started "
+                "short was killed by Windows mid-test (2026-12-10); close something or wait for Windows Update"
+                % (self.name, free, self.min_free_mb))
+            raise LowMemory("%d MB free, %d needed" % (free, self.min_free_mb))
         _deadline = time.time() + self.minutes * 60
         _last_cursor = None
         log("START %s -- hands off the mouse and keyboard for up to %d min; end: three rising notes, stop: two low buzzes"
@@ -200,7 +228,20 @@ SCAN = {"ESC": 0x01, "ENTER": 0x1C, "SPACE": 0x39, "TAB": 0x0F, "BACKSPACE": 0x0
         **{"F%d" % i: 0x3A + i for i in range(1, 11)}, "F11": 0x57, "F12": 0x58,
         **dict(zip("1234567890", range(0x02, 0x0C))),
         **dict(zip("QWERTYUIOP", range(0x10, 0x1A))), **dict(zip("ASDFGHJKL", range(0x1E, 0x27))),
-        **dict(zip("ZXCVBNM", range(0x2C, 0x33)))}
+        **dict(zip("ZXCVBNM", range(0x2C, 0x33))), "SHIFT": 0x2A, "CTRL": 0x1D, "ALT": 0x38}
+
+
+def click_holding(x, y, held, button="left"):
+    """Click with a key held down, as a player holds Shift to attack where they stand."""
+    _ensure_focus()
+    sc = SCAN[held.upper()]
+    _send(INPUT(INPUT_KEYBOARD, _U(ki=KEYBDINPUT(0, sc, KEYEVENTF_SCANCODE, 0, 0))))
+    time.sleep(0.15)
+    try:
+        click(x, y, button)
+    finally:
+        time.sleep(0.1)
+        _send(INPUT(INPUT_KEYBOARD, _U(ki=KEYBDINPUT(0, sc, KEYEVENTF_SCANCODE | KEYEVENTF_KEYUP, 0, 0))))
 
 
 def key(name, hold=0.08):
@@ -279,6 +320,21 @@ def shot(path, scale=2):
 
 
 # ---------------------------------------------------------------- finding things on screen
+def brighten(path, out=None, gain=2.5, box=None, scale=1):
+    """A brightened, optionally cropped copy of screenshot `path` (needs Pillow). The crypt is too dark to judge a
+    creature's colours from a plain shot. `box` is (x0, y0, x1, y1) in the image's own pixels; returns the new path."""
+    from PIL import Image, ImageEnhance
+    im = Image.open(path).convert("RGB")
+    if box:
+        im = im.crop(box)
+    if scale != 1:
+        im = im.resize((im.width * scale, im.height * scale), Image.LANCZOS)
+    im = ImageEnhance.Brightness(im).enhance(gain)
+    out = out or str(Path(path).with_name(Path(path).stem + "_bright.png"))
+    im.save(out)
+    return out
+
+
 def frame():
     """(left, top, scale) of the game's 800x600 frame on the screen. Windowed (the bot's own mode), it is the window's
     client area; full screen, it is scaled to the screen's height and centred."""
@@ -378,7 +434,9 @@ def load_panel_open():
 def load_save(stem, settle=30):
     """From the main menu, load SaveGames/<stem>.sav. The list is newest first, one row per save."""
     saves = sorted((GAME / "SaveGames").glob("*.sav"), key=lambda p: -p.stat().st_mtime)
-    i = [p.stem for p in saves].index(stem)
+    names = [p.stem.lower() for p in saves]
+    assert stem.lower() in names, "no save %r in %s" % (stem, GAME / "SaveGames")
+    i = names.index(stem.lower())
     shown = 17                        # rows the list shows; below that, its down arrow scrolls one row a click
     for n in range(6):
         click(*main_menu()[2])
@@ -484,12 +542,36 @@ def quicksave_key():
 BOT_SAVE = "zbot"
 
 
-def save(name=BOT_SAVE):
+def free_name(name):
+    """`name`, lowercased, or with -2, -3... added if SaveGames already holds it. Windows writes the file in lower case
+    whatever is typed, and load_save matches the stem exactly, so a name is lowercase from the start."""
+    name = name.lower()
+    if not (SAVES / (name + ".sav")).exists():
+        return name
+    n = 2
+    while (SAVES / ("%s-%d.sav" % (name, n))).exists():
+        n += 1
+    return "%s-%d" % (name, n)
+
+
+def save(name=BOT_SAVE, overwrite=None):
     """Save through the in-game menu as SaveGames/<name>.sav (the file is named after the description), and wait for
-    it. Escape, Save Game, clear the description, type the name, Save; the game returns to play by itself. The old file
-    is removed first so no overwrite prompt appears. No key quicksaves: F2 to F8 do not, and F7 and F9 are not tried."""
+    it; returns the name it saved under. Escape, Save Game, clear the description, type the name, Save; the game returns
+    to play by itself. No key quicksaves: F2 to F8 do not, and F7 and F9 are not tried.
+
+    The bot's scratch save (BOT_SAVE) is replaced each time. Any other name is a checkpoint a later stage or a person
+    relies on, so it is never overwritten unless `overwrite=True`: a taken name gets a suffix (free_name) and the log
+    says so. The 0.99.61 crypt QA lost a no-truce checkpoint to a second run under the same name."""
+    name = name.lower()
+    if overwrite is None:
+        overwrite = name == BOT_SAVE
+    if not overwrite:
+        free = free_name(name)
+        if free != name:
+            log("  %s.sav exists; saving as %s.sav instead" % (name, free))
+        name = free
     f = SAVES / (name + ".sav")
-    f.unlink(missing_ok=True)
+    f.unlink(missing_ok=True)       # so no overwrite prompt appears
     key("ESC")
     wait(1.2)
     click(*at(399, 195))            # Save Game in the in-game menu

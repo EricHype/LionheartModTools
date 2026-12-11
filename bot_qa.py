@@ -4,15 +4,22 @@
     python bot_qa.py look SAVE TAG         # load SAVE, save again, log the Plateau markers and the player, screenshot
     python bot_qa.py talk SAVE WHO N,N,..  # load SAVE, walk to WHO, click it, screenshot each node, choose replies N...
     python bot_qa.py walk SAVE WHO TAG     # load SAVE, walk to WHO with conversations screenshotted, then save
+    python bot_qa.py truce NAME            # beforefloor2 to the Plateau, accept the herald's truce, save as NAME
+    python bot_qa.py jump SAVE DEST NAME   # Go anywhere within the map from SAVE, save as NAME
+    python bot_qa.py touch SAVE UA TAG KEEP   # walk into the nearest creature displayed as UA, stand 20 s, save
+    python bot_qa.py attack SAVE NAME TAG KEEP  # Shift-click the nearest creature NAME six times, save, dump its state
 
-Named saves (SaveGames/<SAVE>.sav) stay after the run, so the next stage starts where this one stopped. Every stage
+Reading saves is savequery.py (`python savequery.py state SAVE NAME` and friends). How a QA night is planned, judged
+and reported is docs/bot-qa.md.
+
+Named saves (SaveGames/<SAVE>.sav, lowercase) stay after the run and are never overwritten (a taken name gets -2), so the next stage starts where this one stopped. Every stage
 logs to playbot_shots/qa_run.log and keeps its screenshots as playbot_shots/qa_<tag>_*.png.
 """
 import re
 import sys
 
 import playbot as b
-import savecheck
+import savequery as Q
 from bot_jump import path_to
 
 P = b.Path(b.__file__).parent / "playbot_shots"
@@ -34,34 +41,28 @@ def snap(tag):
     b.shot(str(P / ("qa_" + tag + ".png")))
 
 
-def live(stem=b.BOT_SAVE):
-    raw = (b.SAVES / (stem + ".sav")).read_bytes()
-    return [t for _, t in savecheck.streams(raw) if t.lstrip().startswith("CLayerHolder")][-1]
-
-
-def part(t, name):
-    m = re.search(r"\n\t*Name=" + re.escape(name) + r"\r\n", t)
-    if not m:
-        return None
-    s = t.rfind("Level Part=", 0, m.start())
-    e = t.find("Level Part=", m.end())
-    return t[s:e if e > 0 else len(t)]
-
-
-def active(t, name):
-    p = part(t, name)
-    if p is None:
-        return None
-    m = re.search(r"\n\t*Active=(\d)", p)
-    return m.group(1) == "1" if m else True      # a save writes Active= only when it is off
-
-
 def report(tag, stem=b.BOT_SAVE):
-    t = live(stem)
+    t = Q.layer(stem)
     m = re.search(r"Partial File Name=([^\r\n]*)", t)
     note("%s: map %s, player %s" % (tag, m.group(1) if m else "?", b.player(stem)))
-    note("%s: %s" % (tag, ", ".join("%s=%s" % (k, active(t, k)) for k in MARKERS)))
+    note("%s: %s" % (tag, ", ".join("%s=%s" % (k, v) for k, v in Q.flags(t, MARKERS).items())))
     return t
+
+
+def suspect(stem, name, tag, nearest=None):
+    """Rule 2 of docs/bot-qa.md: before moving on from something that misbehaved, log everything the save says about it.
+    The Bonewright's cause (a burning oval the truce never reached) sat in the save all night unread."""
+    states = Q.state_in(stem, name)
+    if nearest:
+        me = Q.walkers_in(stem)[0][3:]
+        states = sorted(states, key=lambda s: Q.math.dist(me, tuple(float(v) for v in s["position"])))[:nearest]
+    for k, s in enumerate(states, 1):
+        note("%s: suspect %s #%d: %s" % (tag, name, k, "; ".join("%s=%s" % kv for kv in s.items())))
+    hits = Q.hits_on(Q.combat_log(stem), Q.state_in(stem, "Player1")[0]["display name"])
+    by = {}
+    for who, n in hits:
+        by[who] = by.get(who, 0) + (n or 0)
+    note("%s: hits on the player, by attacker: %s" % (tag, by))
 
 
 def start(stem):
@@ -112,8 +113,8 @@ def prep(dest, name):
             snap(name.lower() + "_arrival_conversation")
             b.choose(len(b.replies()), settle=3)
         snap(name.lower() + "_arrival")
-        b.save(name)
-        report("prep " + name, name)
+        kept = b.save(name)
+        report("prep " + kept, kept)
         b.quit_game()
 
 
@@ -159,8 +160,7 @@ def talk(stem, who, choices, tag, lift=30, keep_as=None):
         b.wait(3)
         snap(tag + "_after")
         if not b.replies():
-            b.save(keep_as or b.BOT_SAVE)
-            report(tag, keep_as or b.BOT_SAVE)
+            report(tag, b.save(keep_as or b.BOT_SAVE))
         b.quit_game()
 
 
@@ -248,8 +248,8 @@ def truce(name):
         snap(name.lower() + "_offer")
         b.choose(1, settle=3)                    # I will hear him.
         b.wait(12)
-        b.save(name)
-        report("truce " + name, name)
+        kept = b.save(name)
+        report("truce " + kept, kept)
         b.quit_game()
 
 
@@ -266,95 +266,113 @@ def jump_from(stem, dest, name):
             note("jump %s: a conversation is open on arrival (%d replies); choosing the last" % (name, len(b.replies())))
             b.choose(len(b.replies()), settle=4)
         snap(name.lower() + "_arrival")
-        b.save(name)
-        report("jump " + name, name)
+        kept = b.save(name)
+        report("jump " + kept, kept)
         b.quit_game()
 
 
-def walkers(stem):
-    """[(distance from the player, name, display name, x, y)] of every walking creature in a save."""
-    import math
-    t = live(stem)
-    px, py = b.player(stem)
-    lines = t.split("\n")
-    out = []
-    for i, l in enumerate(lines):
-        if not l.strip().startswith("Level Part=CEntityWalking"):
+def _on_screen(x, y):
+    """Game pixel of world point (x, y), centring the camera first if it is off screen."""
+    cam = b.view()
+    gx, gy = x - cam[0], y - cam[1]
+    if not (0 <= gx <= 800 and 0 <= gy <= 440):
+        b.centre_on_player()
+        b.save()
+        cam = b.view()
+        gx, gy = x - cam[0], y - cam[1]
+    return min(max(gx, 20), 780), min(max(gy, 30), 430)
+
+
+def target(stem, name, clear=50):
+    """(distance, x, y, display name) of the nearest living creature `name` with no party member within `clear` of it,
+    or None. The first force-attack runs aimed at a corpse (a dead creature keeps its name, category Corpse) and at
+    Fernand standing beside it, and proved nothing either way."""
+    t = Q.layer(stem)
+    w = Q.walkers(t)
+    me = (w[0][3], w[0][4])
+    party = [(x, y) for _, nm, _, x, y in w if nm in PARTY]
+    best = None
+    for s in Q.state(t, name):
+        if "Corpse" in (s["category"] or "") or not s["active"]:
             continue
-        name = x = y = ua = None
-        depth = 0
-        for j in range(i + 1, min(i + 60000, len(lines))):
-            s = lines[j].strip()
-            if s == "{":
-                depth += 1
-            elif s == "}":
-                depth -= 1
-                if depth == 0:
-                    break
-            elif depth == 1:
-                if s.startswith("Name=") and name is None:
-                    name = s[5:]
-                elif s.startswith("Position X="):
-                    x = float(s[11:])
-                elif s.startswith("Position Y="):
-                    y = float(s[11:])
-            elif s.startswith("User Assigned Name=") and ua is None:
-                ua = s[19:]
-        if x is not None:
-            out.append((math.dist((px, py), (x, y)), name, ua, x, y))
-    return sorted(out)
-
-
-def specifiers(stem, name):
-    """{entity number: [interaction types]} for every walking creature `name` in a save, live ones only.
-
-    A save keeps an AI that CRemoveAIAction removed, with Marked For Deletion=1, until the creature next updates; an
-    off-screen knight kept its talk specifier that way and read as a CK8 failure (Fixt docs/engine-notes.md)."""
-    lines = live(stem).split("\n")
-    out = {}
-    for i, l in enumerate(lines):
-        if not l.strip().startswith("Level Part=CEntityWalking"):
+        x, y = (float(v) for v in s["position"])
+        if any(Q.math.dist((x, y), p) < clear for p in party):
             continue
-        depth, nm, specs, cur = 0, None, [], None
-        for j in range(i + 1, min(i + 60000, len(lines))):
-            s = lines[j].strip()
-            if s == "{":
-                depth += 1
-            elif s == "}":
-                depth -= 1
-                if depth == 0:
+        d = Q.math.dist(me, (x, y))
+        if best is None or d < best[0]:
+            best = (d, x, y, s["display name"])
+    return best
+
+
+PARTY = {"Player1", "Fang", "Distressed Sailor"}
+
+
+def attack(stem, name, tag, keep_as, blows=6, lift=30, held="SHIFT", reach=70):
+    """Force an attack on the nearest creature `name` (its level-part name): Shift-click it `blows` times, a save read
+    between blows to follow it, then save. Shift is the game's attack-where-you-stand key (ReadMe, "Preventing Motion").
+
+    It does NOT force an attack on a creature that is not hostile: 2026-12-10, sworn in Misc Crypt 4, a Shift-click on
+    a peaceful Revenant 65 px away landed no blow and the oath held (`qaforce3`). Whatever key forces an attack is still
+    unknown; `held=` takes any key in playbot.SCAN, so try it here once found. Earlier runs aimed at a corpse and at a
+    companion beside it; `target()` now skips both."""
+    with b.keep_saves(), b.run("QA attack: %s in %s" % (name, stem), minutes=12):
+        start(stem)
+        n0 = len(Q.combat_log(stem))
+        for k in range(blows):
+            b.save()
+            near = target(b.BOT_SAVE, name)
+            if not near:
+                note("%s: no living %s clear of the party in the save (blow %d)" % (tag, name, k))
+                break
+            d, x, y, ua = near
+            note("%s: the target is a %s, %d px away" % (tag, ua, d))
+            if held and d > reach:
+                # Shift attacks where you stand (ReadMe, "Preventing Motion"), so walk to beside it first: a ground click
+                # 40 px short of it, on the player's side
+                px, py = Q.walkers_in(b.BOT_SAVE)[0][3:]
+                f = 40 / d
+                b.click(*b.at(*_on_screen(x + (px - x) * f, y + (py - y) * f)))
+                b.wait(5)
+                if b.replies():
+                    note("%s: walking up opened a conversation; closing it" % tag)
+                    b.choose(len(b.replies()), settle=3)
+                b.save()
+                near = target(b.BOT_SAVE, name)
+                if not near:
                     break
-            elif depth == 1 and s.startswith("Name=") and nm is None:
-                nm = s[5:]
-            elif s == "Activity=CAIInteractionSpecifier":
-                cur = {"marked": False}
-                specs.append(cur)
-            elif cur is not None and s == "Marked For Deletion=1" and "type" not in cur:
-                cur["marked"] = True
-            elif cur is not None and s.startswith("Interaction Type=") and "type" not in cur:
-                cur["type"] = s[17:].split("/")[-1]
-        if nm == name:
-            out[len(out) + 1] = [c.get("type", "?") for c in specs if not c["marked"]]
-    return out
-
-
-def events(stem):
-    raw = (b.SAVES / (stem + ".sav")).read_bytes()
-    for _, t in savecheck.streams(raw):
-        ev = re.findall(r"Event Description=([^\r\n]*)", t)
-        if ev:
-            return ev
-    return []
+                d, x, y, ua = near
+                note("%s: walked up, now %d px away" % (tag, d))
+            gx, gy = _on_screen(x, y - lift)
+            note("%s: blow %d, %s-click %s %d px away" % (tag, k, held or "plain", name, d))
+            if held:
+                b.click_holding(*b.at(gx, gy), held)
+            else:
+                b.click(*b.at(gx, gy))
+            b.wait(4)
+            if b.replies():
+                snap("%s_conversation_%d" % (tag, k))
+                note("%s: the click opened a conversation (%d replies), not a blow" % (tag, len(b.replies())))
+                b.choose(len(b.replies()), settle=3)
+        b.wait(5)
+        snap(tag)
+        kept = b.save(keep_as)
+        report(tag, kept)
+        log = Q.combat_log(kept)[n0:]
+        me = Q.state_in(kept, "Player1")[0]["display name"]
+        landed = [(t, m) for t, m in log if (Q.event(m) or {}).get("who") == me]
+        note("%s: blows the player landed or missed: %d -- %s" % (tag, len(landed), " | ".join(m for _, m in landed)[:800]))
+        suspect(kept, name, tag, nearest=1)
+        b.quit_game()
 
 
 def touch(stem, ua, tag, keep_as):
     """Walk into the nearest creature shown as `ua`, re-reading where it is from a save each step, then stand 20 s."""
     with b.keep_saves(), b.run("QA touch: %s in %s" % (ua, stem), minutes=14):
         start(stem)
-        n0 = len(events(stem))
+        n0 = len(Q.combat_log(stem))
         for k in range(8):
             b.save()
-            near = [w for w in walkers(b.BOT_SAVE) if w[2] == ua]
+            near = [w for w in Q.walkers_in(b.BOT_SAVE) if w[2] == ua]
             if not near:
                 note("%s: no %s left in the save (step %d)" % (tag, ua, k))
                 break
@@ -362,32 +380,23 @@ def touch(stem, ua, tag, keep_as):
             note("%s: step %d, nearest %s %d px away" % (tag, k, ua, d))
             if d < 40:
                 break
-            cam = b.view()
-            gx, gy = x - cam[0], y - cam[1]
-            if not (0 <= gx <= 800 and 0 <= gy <= 440):
-                b.centre_on_player()
-                b.save()
-                cam = b.view()
-                gx, gy = x - cam[0], y - cam[1]
-            b.click(*b.at(min(max(gx, 20), 780), min(max(gy, 30), 430)))
+            b.click(*b.at(*_on_screen(x, y)))
             b.wait(4)
             if b.replies():
                 snap("%s_conversation_%d" % (tag, k))
                 b.choose(len(b.replies()), settle=3)
         b.wait(20)
         snap(tag)
-        b.save(keep_as)
-        report(tag, keep_as)
-        ev = events(keep_as)
-        note("%s: new log lines: %s" % (tag, " | ".join(ev[n0:])[:1500]))
+        kept = b.save(keep_as)
+        report(tag, kept)
+        note("%s: new log lines: %s" % (tag, " | ".join(m for _, m in Q.combat_log(kept)[n0:])[:1500]))
         b.quit_game()
 
 
 if __name__ == "__main__":
     cmd = sys.argv[1]
-    if cmd == "specs":
-        for k, v in specifiers(sys.argv[2], sys.argv[3]).items():
-            print(k, v)
+    if cmd == "attack":
+        attack(sys.argv[2], sys.argv[3], sys.argv[4], sys.argv[5], held=sys.argv[6] if len(sys.argv) > 6 else "SHIFT")
     if cmd == "touch":
         touch(sys.argv[2], sys.argv[3], sys.argv[4], sys.argv[5])
     if cmd == "truce":
