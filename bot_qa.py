@@ -316,7 +316,7 @@ def target(stem, name, clear=50):
 PARTY = {"Player1", "Fang", "Distressed Sailor"}
 
 
-def attack(stem, name, tag, keep_as, blows=6, lift=30, held="K", reach=70):
+def attack(stem, name, tag, keep_as, blows=6, lift=30, held="K", reach=70, settle=0):
     """Force an attack on the nearest creature `name` (its level-part name): click it with K held `blows` times, a save
     read between blows to follow it, then save.
 
@@ -324,11 +324,21 @@ def attack(stem, name, tag, keep_as, blows=6, lift=30, held="K", reach=70):
     Revenant broke the oath and turned it hostile). Shift only attacks without moving (ReadMe, "Preventing Motion";
     `qaforce3`: no swing). Earlier runs aimed at a corpse and at a companion beside it; `target()` now skips both.
 
+    `settle` waits that many seconds after loading (and closing any conversation the save opened in) before the
+    first blow, e.g. past a truce's grace period.
+
     A creature in COLOURS is aimed at from a screenshot taken just before the click, not from the save: ck12 missed a
     wandering Revenant twice by aiming where the save had it. Each blow leaves a shot (TAG_blow_N), and the first blow that lands leaves a save, KEEPhit, made before the fight
     fills the log: in `qaforcek` the oath broke but its line had already gone from the saved log."""
     with b.keep_saves(), b.run("QA attack: %s in %s" % (name, stem), minutes=12):
         start(stem)
+        if b.replies():
+            # a save made mid-conversation (qatruce, on the truce's last line) reopens there
+            note("%s: the save opened in a conversation; closing it" % tag)
+            b.choose(len(b.replies()), settle=3)
+        if settle:
+            note("%s: waiting %d s before the first blow" % (tag, settle))
+            b.wait(settle)
         log0 = Q.combat_log(stem)
         me = Q.state_in(stem, "Player1")[0]["display name"]
         first, fresh = None, False
