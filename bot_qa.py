@@ -45,7 +45,8 @@ def report(tag, stem=b.BOT_SAVE):
     t = Q.layer(stem)
     m = re.search(r"Partial File Name=([^\r\n]*)", t)
     note("%s: map %s, player %s" % (tag, m.group(1) if m else "?", b.player(stem)))
-    note("%s: %s" % (tag, ", ".join("%s=%s" % (k, v) for k, v in Q.flags(t, MARKERS).items())))
+    note("%s: %s" % (tag, ", ".join("%s=%s" % (k, ("fired" if v else "not fired") if Q.fired(t, k) is not None else v)
+                                    for k, v in Q.flags(t, MARKERS).items())))
     return t
 
 
@@ -414,22 +415,42 @@ def attack(stem, name, tag, keep_as, blows=6, lift=30, held="K", reach=70, settl
 
 
 def touch(stem, ua, tag, keep_as):
-    """Walk into the nearest creature shown as `ua`, re-reading where it is from a save each step, then stand 20 s."""
+    """Walk into the nearest creature shown as `ua`, following that one creature from save to save, then stand 20 s.
+
+    Each step leaves a shot (TAG_step_N). When the creature is gone from where it was, a save is kept at once as
+    KEEPgone, before the fight fills the log, and the note says whether it left a corpse (killed) or nothing (it went
+    some other way, e.g. a Gangler bursting). ck15 (2026-12-11) saw two Ganglers vanish but had no shot of it and a log
+    too full to show the burst."""
     with b.keep_saves(), b.run("QA touch: %s in %s" % (ua, stem), minutes=14):
         start(stem)
         log0 = Q.combat_log(stem)
+        last = None                                   # (level-part name, x, y) of the creature being followed
         for k in range(8):
             b.save()
             near = [w for w in Q.walkers_in(b.BOT_SAVE) if w[2] == ua]
+            if last:
+                same = [w for w in near if w[1] == last[0] and Q.math.dist((w[3], w[4]), last[1:]) < 200]
+                if not same:
+                    corpse = [s for s in Q.state_in(b.BOT_SAVE, last[0]) if "Corpse" in (s["category"] or "")
+                              and Q.math.dist(tuple(float(v) for v in s["position"]), last[1:]) < 200]
+                    gone = b.save(keep_as + "gone")
+                    new = Q.new_messages(log0, Q.combat_log(gone))
+                    note("%s: the %s is gone from %d,%d (step %d), %s; kept %s; its lines: %s" % (
+                        tag, ua, last[1], last[2], k, "a corpse left there" if corpse else "no corpse",
+                        gone, " | ".join(m for _, m in new if ua in m)[:600] or "none"))
+                    break
+                near = same
             if not near:
                 note("%s: no %s left in the save (step %d)" % (tag, ua, k))
                 break
-            d, _, _, x, y = near[0]
-            note("%s: step %d, nearest %s %d px away" % (tag, k, ua, d))
+            d, nm, _, x, y = near[0]
+            last = (nm, x, y)
+            note("%s: step %d, the %s %d px away" % (tag, k, ua, d))
             if d < 40:
                 break
             b.click(*b.at(*_on_screen(x, y)))
             b.wait(4)
+            snap("%s_step_%d" % (tag, k))
             if b.replies():
                 snap("%s_conversation_%d" % (tag, k))
                 b.choose(len(b.replies()), settle=3)

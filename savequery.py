@@ -64,8 +64,23 @@ def active(t, name):
     return m.group(1) == "1" if m else True
 
 
+def fired(t, name):
+    """For a relay part, whether it has fired (its `Was Triggered=`, which a save omits at 0); None if `name` is not a
+    relay. A relay's Active state says nothing about whether it ran: "Fixt Bonecaller fights" read "on" in every crypt
+    report of 2026-12-11 while it had never fired."""
+    p = part(t, name)
+    if p is None or "CRelayAI" not in p:
+        return None
+    return bool(re.search(r"\n\t*Was Triggered=1", p))
+
+
 def flags(t, names):
-    return {n: active(t, n) for n in names}
+    """{name: True/False/None} by Active state; for a relay, by whether it has fired (see `fired`)."""
+    out = {}
+    for n in names:
+        f = fired(t, n)
+        out[n] = active(t, n) if f is None else f
+    return out
 
 
 # ---------------------------------------------------------------- creatures
@@ -310,8 +325,10 @@ def main(argv):
             if len(argv) < 4 or argv[3].lower() in msg.lower():
                 print("%3d  %s" % (typ, msg))
     elif cmd == "flags":
-        for n, v in flags_in(stem, argv[3:]).items():
-            print("%-45s %s" % (n, {None: "missing", True: "on", False: "off"}[v]))
+        t = layer(stem)
+        for n, v in flags(t, argv[3:]).items():
+            words = {None: "missing", True: "on", False: "off"} if fired(t, n) is None else {True: "fired", False: "not fired"}
+            print("%-45s %s" % (n, words[v]))
     else:
         sys.exit(__doc__)
 

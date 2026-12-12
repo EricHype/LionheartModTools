@@ -83,6 +83,17 @@ class Flags(unittest.TestCase):
                          {"Fixt undead truce": True, "Fixt dead struck": False, "Nope": None})
 
 
+    def test_a_relay_reads_as_fired_not_active(self):
+        relay = lambda name, fields: ("\tLevel Part=CEntityBase" + CR + "\t{" + CR + "\t\tName=" + name + CR +
+                                      "\t\tActivity=CRelayAI" + CR + "\t\t{" + CR +
+                                      "".join("\t\t\t" + f + CR for f in fields) + "\t\t}" + CR + "\t}" + CR)
+        t = "CLayerHolder" + CR + "{" + CR + relay("Fixt Bonecaller fights", ["Trigger Only Once=1"]) + \
+            relay("Fixt truce breaks", ["Trigger Only Once=0", "Was Triggered=1"]) + "}" + CR
+        self.assertEqual(Q.flags(t, ["Fixt Bonecaller fights", "Fixt truce breaks"]),
+                         {"Fixt Bonecaller fights": False, "Fixt truce breaks": True})
+        self.assertIsNone(Q.fired(LAYER, "Fixt undead truce"))
+
+
 class Log(unittest.TestCase):
     def test_a_wrapped_hit_is_one_event(self):
         m = Q.join_log(Q.log_lines(log((6, "Bonewright hit Claude Villain for 2 (2 Fire Damage)"), (6, "(Resisted 1) INFLICTED 1"),
