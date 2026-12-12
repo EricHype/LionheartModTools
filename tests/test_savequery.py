@@ -106,6 +106,16 @@ class Log(unittest.TestCase):
         self.assertEqual([t for t, _ in m], [2, 12, 12])
         self.assertTrue(m[0][1].endswith("sit up."))
 
+    def test_a_bare_inflicted_carries_on(self):
+        m = Q.join_log(Q.log_lines(log((7, "Fang hit Revenant for 7 (7 Slashing Damage) (Resisted 1)"), (7, "INFLICTED 6"))))
+        self.assertEqual(len(m), 1)
+        self.assertEqual(Q.event(m[0][1])["inflicted"], 6)
+
+    def test_new_messages_survive_a_full_log(self):
+        before = [(2, "a"), (5, "The dead here know whose word you carry."), (7, "X missed Y")]
+        after = [(2, "a"), (7, "X missed Y"), (7, "X missed Y"), (7, "X hit Y for 4")]   # the type 5 line was lost
+        self.assertEqual(Q.new_messages(before, after), [(7, "X missed Y"), (7, "X hit Y for 4")])
+
     def test_types_do_not_join(self):
         m = Q.join_log(Q.log_lines(log((6, "Bonewright hit Claude Villain for 2 (2 Fire Damage"), (2, "(an aside)"))))
         self.assertEqual(len(m), 2)

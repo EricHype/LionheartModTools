@@ -313,12 +313,19 @@ def attack(stem, name, tag, keep_as, blows=6, lift=30, held="K", reach=70):
 
     Holding K forces an attack on a creature that is not hostile (2026-12-11, `qaforcek`: four swings at a peaceful
     Revenant broke the oath and turned it hostile). Shift only attacks without moving (ReadMe, "Preventing Motion";
-    `qaforce3`: no swing). Earlier runs aimed at a corpse and at a companion beside it; `target()` now skips both."""
+    `qaforce3`: no swing). Earlier runs aimed at a corpse and at a companion beside it; `target()` now skips both.
+
+    Each blow leaves a shot (TAG_blow_N), and the first blow that lands leaves a save, KEEP-hit, made before the fight
+    fills the log: in `qaforcek` the oath broke but its line had already gone from the saved log."""
     with b.keep_saves(), b.run("QA attack: %s in %s" % (name, stem), minutes=12):
         start(stem)
-        n0 = len(Q.combat_log(stem))
+        log0 = Q.combat_log(stem)
+        me = Q.state_in(stem, "Player1")[0]["display name"]
+        first, fresh = None, False
         for k in range(blows):
-            b.save()
+            if not fresh:
+                b.save()
+            fresh = False
             near = target(b.BOT_SAVE, name)
             if not near:
                 note("%s: no living %s clear of the party in the save (blow %d)" % (tag, name, k))
@@ -347,17 +354,26 @@ def attack(stem, name, tag, keep_as, blows=6, lift=30, held="K", reach=70):
                 b.click_holding(*b.at(gx, gy), held)
             else:
                 b.click(*b.at(gx, gy))
-            b.wait(4)
+            b.wait(2)
+            snap("%s_blow_%d" % (tag, k))       # a message the first hit prints is on screen now; the log may lose it
+            b.wait(2)
             if b.replies():
                 snap("%s_conversation_%d" % (tag, k))
                 note("%s: the click opened a conversation (%d replies), not a blow" % (tag, len(b.replies())))
                 b.choose(len(b.replies()), settle=3)
+            elif not first:
+                # save at once after the first blow that lands, before the fight pushes its messages out of the log
+                b.save()
+                fresh = True
+                if any(e and e["who"] == me and e["verb"] != "missed"
+                       for e in (Q.event(m) for _, m in Q.new_messages(log0, Q.combat_log(b.BOT_SAVE)))):
+                    first = b.save(keep_as + "-hit")
+                    note("%s: the first blow landed; kept %s, shot %s_blow_%d" % (tag, first, tag, k))
         b.wait(5)
         snap(tag)
         kept = b.save(keep_as)
         report(tag, kept)
-        log = Q.combat_log(kept)[n0:]
-        me = Q.state_in(kept, "Player1")[0]["display name"]
+        log = Q.new_messages(log0, Q.combat_log(kept))
         landed = [(t, m) for t, m in log if (Q.event(m) or {}).get("who") == me]
         note("%s: blows the player landed or missed: %d -- %s" % (tag, len(landed), " | ".join(m for _, m in landed)[:800]))
         suspect(kept, name, tag, nearest=1)
@@ -368,7 +384,7 @@ def touch(stem, ua, tag, keep_as):
     """Walk into the nearest creature shown as `ua`, re-reading where it is from a save each step, then stand 20 s."""
     with b.keep_saves(), b.run("QA touch: %s in %s" % (ua, stem), minutes=14):
         start(stem)
-        n0 = len(Q.combat_log(stem))
+        log0 = Q.combat_log(stem)
         for k in range(8):
             b.save()
             near = [w for w in Q.walkers_in(b.BOT_SAVE) if w[2] == ua]
@@ -388,7 +404,7 @@ def touch(stem, ua, tag, keep_as):
         snap(tag)
         kept = b.save(keep_as)
         report(tag, kept)
-        note("%s: new log lines: %s" % (tag, " | ".join(m for _, m in Q.combat_log(kept)[n0:])[:1500]))
+        note("%s: new log lines: %s" % (tag, " | ".join(m for _, m in Q.new_messages(log0, Q.combat_log(kept)))[:1500]))
         b.quit_game()
 
 

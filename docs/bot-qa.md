@@ -67,6 +67,10 @@ Questions that would have caught the false alarm of 2026-12-10:
   an off-screen knight still listed the talk specifier it had lost. `savequery` skips marked AIs; a one-off script did not.
 * Is the log read in order and whole? It is oldest first, and one message wraps over several lines. Use
   `savequery.combat_log`, which joins them.
+* Is a missing line "never printed"? No. A save keeps only the last 300 raw log lines, and a full log does not
+  only lose its oldest: `qaforcek` (2026-12-11) had lost `qamc4`'s newest lines and kept older ones. The log can
+  prove a line printed, never that it did not; for that, take a shot. Compare logs with `savequery.new_messages`,
+  not by slicing at the old length. `bot_qa.py attack` saves right after the first blow that lands for this reason.
 * Is a missing field "off"? A save omits fields left at their default: `Active=` when on, `Triggered By Players` when 0.
 * Is the save from when you think? Check the player's position and the flags in the report line before judging.
 

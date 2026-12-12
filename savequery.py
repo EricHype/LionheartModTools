@@ -22,6 +22,7 @@ forms read a save by name from the game's SaveGames folder.
 """
 import math
 import re
+from collections import Counter
 import sys
 from pathlib import Path
 
@@ -199,7 +200,7 @@ _END = tuple(".!?)\"'")
 
 def _continues(prev, line):
     """Whether log line `line` carries on `prev` (same event type, already checked by the caller)."""
-    if line.startswith("(") or line[:1].islower():
+    if line.startswith("(") or line[:1].islower() or line.startswith("INFLICTED"):
         return True
     if prev.count("(") > prev.count(")"):
         return True
@@ -238,8 +239,25 @@ def event(message):
             "amount": int(m.group("amount")) if m.group("amount") else None, "inflicted": int(inf.group(1)) if inf else None}
 
 
+def new_messages(before, after):
+    """The messages in log `after` that were not in log `before` (both from `combat_log`), in order.
+
+    Do not slice by the old length: the save keeps only the last 300 raw lines, so a full log loses lines as it gains
+    them, and not only the oldest (2026-12-11: `qaforcek` had lost `qamc4`'s newest lines, CK11's among them, and kept
+    older ones). A copy of a message already in `before` counts as old, so a repeated line can be undercounted. For the
+    same reason a line missing from a save's log is not evidence that it never printed; take a shot instead."""
+    seen = Counter(before)
+    out = []
+    for m in after:
+        if seen[m]:
+            seen[m] -= 1
+        else:
+            out.append(m)
+    return out
+
+
 def combat_log(stem):
-    """The save's log as whole messages, oldest first: [(type, message)]."""
+    """The save's log as whole messages, oldest first (see `new_messages` on what it loses): [(type, message)]."""
     for _, t in savecheck.streams(_raw(stem)):
         items = log_lines(t)
         if items:
