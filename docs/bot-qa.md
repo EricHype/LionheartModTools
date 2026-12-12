@@ -31,7 +31,7 @@ nameable evidence is not ready to automate: rewrite the row or class it **You**.
 | CK9 | Needs | killing Jehanne (a hard-to-kill player still has to win the fight) |
 | CK10 | You | needs Jehanne in the party |
 | CK11 | Save | `Fixt oath honoured` on; the oath line in the log; a click's balloon in the log |
-| CK12, CK15, CK24b | Needs | force attack on a creature that is not hostile. `bot_qa.py attack` exists, but Shift-click is not it: from 65 px a Shift-click on a peaceful Revenant landed no blow (2026-12-10, `qaforce3`). The key is unknown |
+| CK12, CK15, CK24b | Save | `bot_qa.py attack` (holds K): "Claude Villain missed/hit X" in the log; the oath or truce flag flips; the target's category gains Enemy |
 | CK13 | Save | the herald's position equal in saves a minute apart |
 | CK14, CK16 | Save | `touch`: the Gangler alive (CK14) or gone with a hit on the player (CK16) |
 | CK17, CK18 | Save + You | the captain's position; its colours and size from a brightened shot (`playbot.brighten`) |

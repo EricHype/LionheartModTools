@@ -7,7 +7,7 @@
     python bot_qa.py truce NAME            # beforefloor2 to the Plateau, accept the herald's truce, save as NAME
     python bot_qa.py jump SAVE DEST NAME   # Go anywhere within the map from SAVE, save as NAME
     python bot_qa.py touch SAVE UA TAG KEEP   # walk into the nearest creature displayed as UA, stand 20 s, save
-    python bot_qa.py attack SAVE NAME TAG KEEP  # Shift-click the nearest creature NAME six times, save, dump its state
+    python bot_qa.py attack SAVE NAME TAG KEEP  # K-click (force attack) the nearest creature NAME six times, save, dump its state
 
 Reading saves is savequery.py (`python savequery.py state SAVE NAME` and friends). How a QA night is planned, judged
 and reported is docs/bot-qa.md.
@@ -307,14 +307,13 @@ def target(stem, name, clear=50):
 PARTY = {"Player1", "Fang", "Distressed Sailor"}
 
 
-def attack(stem, name, tag, keep_as, blows=6, lift=30, held="SHIFT", reach=70):
-    """Force an attack on the nearest creature `name` (its level-part name): Shift-click it `blows` times, a save read
-    between blows to follow it, then save. Shift is the game's attack-where-you-stand key (ReadMe, "Preventing Motion").
+def attack(stem, name, tag, keep_as, blows=6, lift=30, held="K", reach=70):
+    """Force an attack on the nearest creature `name` (its level-part name): click it with K held `blows` times, a save
+    read between blows to follow it, then save.
 
-    It does NOT force an attack on a creature that is not hostile: 2026-12-10, sworn in Misc Crypt 4, a Shift-click on
-    a peaceful Revenant 65 px away landed no blow and the oath held (`qaforce3`). Whatever key forces an attack is still
-    unknown; `held=` takes any key in playbot.SCAN, so try it here once found. Earlier runs aimed at a corpse and at a
-    companion beside it; `target()` now skips both."""
+    Holding K forces an attack on a creature that is not hostile (2026-12-11, `qaforcek`: four swings at a peaceful
+    Revenant broke the oath and turned it hostile). Shift only attacks without moving (ReadMe, "Preventing Motion";
+    `qaforce3`: no swing). Earlier runs aimed at a corpse and at a companion beside it; `target()` now skips both."""
     with b.keep_saves(), b.run("QA attack: %s in %s" % (name, stem), minutes=12):
         start(stem)
         n0 = len(Q.combat_log(stem))
@@ -327,7 +326,7 @@ def attack(stem, name, tag, keep_as, blows=6, lift=30, held="SHIFT", reach=70):
             d, x, y, ua = near
             note("%s: the target is a %s, %d px away" % (tag, ua, d))
             if held and d > reach:
-                # Shift attacks where you stand (ReadMe, "Preventing Motion"), so walk to beside it first: a ground click
+                # a held-key click may attack where you stand (Shift does), so walk to beside it first: a ground click
                 # 40 px short of it, on the player's side
                 px, py = Q.walkers_in(b.BOT_SAVE)[0][3:]
                 f = 40 / d
@@ -396,7 +395,7 @@ def touch(stem, ua, tag, keep_as):
 if __name__ == "__main__":
     cmd = sys.argv[1]
     if cmd == "attack":
-        attack(sys.argv[2], sys.argv[3], sys.argv[4], sys.argv[5], held=sys.argv[6] if len(sys.argv) > 6 else "SHIFT")
+        attack(sys.argv[2], sys.argv[3], sys.argv[4], sys.argv[5], held=sys.argv[6] if len(sys.argv) > 6 else "K")
     if cmd == "touch":
         touch(sys.argv[2], sys.argv[3], sys.argv[4], sys.argv[5])
     if cmd == "truce":
