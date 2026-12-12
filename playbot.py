@@ -359,6 +359,38 @@ def at(gx, gy):
     return int(x0 + gx * s), int(y0 + gy * s)
 
 
+def red(r, g, b):
+    """A Revenant's armour: dark, nearly pure red. In a Misc Crypt 4 shot it matched 290 pixels on the Revenant and none
+    elsewhere in the view; torchlit brick has too much green."""
+    return r > 55 and g < 0.3 * r and b < 0.35 * r
+
+
+def find_colour(test, gx, gy, radius=120, img=None, fr=None, step=2, min_hits=12):
+    """Game pixel (x, y) of the blob of pixels passing `test(r, g, b)` nearest game pixel (gx, gy), within `radius`,
+    from a fresh screenshot; None if fewer than `min_hits` match. A save is a second or more old by the time the bot
+    clicks, and a wandering creature walks out from under the cursor in that time (ck12, 2026-12-11); a shot is 0.1 s.
+    The game shows nothing on hover, so the screen's colours are the only check. `img` and `fr` are for tests."""
+    w, h, rgb = img or grab()
+    x0, y0, s = fr or frame()
+    hits = []
+    for y in range(max(0, int(gy - radius)), min(430, int(gy + radius)), step):
+        row = int(y0 + y * s) * w * 3
+        for x in range(max(0, int(gx - radius)), min(800, int(gx + radius)), step):
+            i = row + int(x0 + x * s) * 3
+            if test(rgb[i], rgb[i + 1], rgb[i + 2]):
+                hits.append((x, y))
+    if len(hits) < min_hits:
+        return None
+    bins = {}
+    for x, y in hits:
+        bins[(x // 24, y // 24)] = bins.get((x // 24, y // 24), 0) + 1
+    top = max(bins.values())
+    bx, by = min((k for k, c in bins.items() if c >= top / 3),
+                 key=lambda k: (k[0] * 24 + 12 - gx) ** 2 + (k[1] * 24 + 12 - gy) ** 2)
+    near = [(x, y) for x, y in hits if abs(x - (bx * 24 + 12)) <= 40 and abs(y - (by * 24 + 12)) <= 50]
+    return sum(x for x, _ in near) / len(near), sum(y for _, y in near) / len(near)
+
+
 def _gold(r, g, b):
     """The menus' gold lettering: bright, green about 0.85 of red, blue well under it. Grey stone and red sky fail."""
     return r > 140 and 0.75 * r < g < 0.95 * r and 0.45 * r < b < 0.78 * r
@@ -543,15 +575,18 @@ BOT_SAVE = "zbot"
 
 
 def free_name(name):
-    """`name`, lowercased, or with -2, -3... added if SaveGames already holds it. Windows writes the file in lower case
-    whatever is typed, and load_save matches the stem exactly, so a name is lowercase from the start."""
+    """`name`, lowercased, or with v2, v3... added if SaveGames already holds it. Windows writes the file in lower case
+    whatever is typed, and load_save matches the stem exactly, so a name is lowercase from the start. Letters and digits
+    only: the game drops a typed "-" from the description, so ck12d-hit was saved as ck12dhit and the bot waited for a
+    file that never came (2026-12-11)."""
     name = name.lower()
+    assert name.isalnum(), "a save name is letters and digits only: %r" % name
     if not (SAVES / (name + ".sav")).exists():
         return name
     n = 2
-    while (SAVES / ("%s-%d.sav" % (name, n))).exists():
+    while (SAVES / ("%sv%d.sav" % (name, n))).exists():
         n += 1
-    return "%s-%d" % (name, n)
+    return "%sv%d" % (name, n)
 
 
 def save(name=BOT_SAVE, overwrite=None):

@@ -12,7 +12,7 @@
 Reading saves is savequery.py (`python savequery.py state SAVE NAME` and friends). How a QA night is planned, judged
 and reported is docs/bot-qa.md.
 
-Named saves (SaveGames/<SAVE>.sav, lowercase) stay after the run and are never overwritten (a taken name gets -2), so the next stage starts where this one stopped. Every stage
+Named saves (SaveGames/<SAVE>.sav, lowercase) stay after the run and are never overwritten (a taken name gets v2), so the next stage starts where this one stopped. Every stage
 logs to playbot_shots/qa_run.log and keeps its screenshots as playbot_shots/qa_<tag>_*.png.
 """
 import re
@@ -271,26 +271,35 @@ def jump_from(stem, dest, name):
         b.quit_game()
 
 
-def _on_screen(x, y):
-    """Game pixel of world point (x, y), centring the camera first if it is off screen."""
+# creatures `attack` re-aims at from a screenshot, by display name: a test on (r, g, b) that picks out only them
+COLOURS = {"Revenant": b.red}
+
+
+def _on_screen(x, y, strict=False):
+    """Game pixel of world point (x, y), centring the camera first if it is off screen. Still off screen, it is clamped to
+    the edge, which suits a walking click; with `strict` it is None instead. A blow clamped to the edge lands on empty
+    ground (ck12, 2026-12-11: the Revenant was past the right edge and the K-click hit the floor beside it)."""
     cam = b.view()
     gx, gy = x - cam[0], y - cam[1]
-    if not (0 <= gx <= 800 and 0 <= gy <= 440):
+    if not (20 <= gx <= 780 and 30 <= gy <= 430):
         b.centre_on_player()
         b.save()
         cam = b.view()
         gx, gy = x - cam[0], y - cam[1]
+    if strict and not (20 <= gx <= 780 and 30 <= gy <= 430):
+        return None
     return min(max(gx, 20), 780), min(max(gy, 30), 430)
 
 
 def target(stem, name, clear=50):
     """(distance, x, y, display name) of the nearest living creature `name` with no party member within `clear` of it,
     or None. The first force-attack runs aimed at a corpse (a dead creature keeps its name, category Corpse) and at
-    Fernand standing beside it, and proved nothing either way."""
+    Fernand standing beside it, and proved nothing either way. Only companions count: the walk-up leaves the player
+    40 px from the target, and counting the player stopped ck12c before its first blow."""
     t = Q.layer(stem)
     w = Q.walkers(t)
     me = (w[0][3], w[0][4])
-    party = [(x, y) for _, nm, _, x, y in w if nm in PARTY]
+    party = [(x, y) for _, nm, _, x, y in w if nm in PARTY and nm != "Player1"]
     best = None
     for s in Q.state(t, name):
         if "Corpse" in (s["category"] or "") or not s["active"]:
@@ -315,7 +324,8 @@ def attack(stem, name, tag, keep_as, blows=6, lift=30, held="K", reach=70):
     Revenant broke the oath and turned it hostile). Shift only attacks without moving (ReadMe, "Preventing Motion";
     `qaforce3`: no swing). Earlier runs aimed at a corpse and at a companion beside it; `target()` now skips both.
 
-    Each blow leaves a shot (TAG_blow_N), and the first blow that lands leaves a save, KEEP-hit, made before the fight
+    A creature in COLOURS is aimed at from a screenshot taken just before the click, not from the save: ck12 missed a
+    wandering Revenant twice by aiming where the save had it. Each blow leaves a shot (TAG_blow_N), and the first blow that lands leaves a save, KEEPhit, made before the fight
     fills the log: in `qaforcek` the oath broke but its line had already gone from the saved log."""
     with b.keep_saves(), b.run("QA attack: %s in %s" % (name, stem), minutes=12):
         start(stem)
@@ -345,10 +355,23 @@ def attack(stem, name, tag, keep_as, blows=6, lift=30, held="K", reach=70):
                 b.save()
                 near = target(b.BOT_SAVE, name)
                 if not near:
+                    note("%s: after the walk up, no living %s clear of the party (blow %d)" % (tag, name, k))
                     break
                 d, x, y, ua = near
                 note("%s: walked up, now %d px away" % (tag, d))
-            gx, gy = _on_screen(x, y - lift)
+            aim = _on_screen(x, y - lift, strict=True)
+            if not aim:
+                note("%s: blow %d skipped, the %s is off screen even with the camera on the player" % (tag, k, ua))
+                continue
+            gx, gy = aim
+            if ua in COLOURS:
+                # aim from the screen: the save is a second old and the creature may have walked on
+                seen = b.find_colour(COLOURS[ua], gx, gy)
+                if not seen:
+                    note("%s: blow %d skipped, no %s colours near where the save put it" % (tag, k, ua))
+                    continue
+                note("%s: the screen puts the %s %d px from where the save did" % (tag, ua, Q.math.dist(seen, (gx, gy))))
+                gx, gy = seen
             note("%s: blow %d, %s-click %s %d px away" % (tag, k, held or "plain", name, d))
             if held:
                 b.click_holding(*b.at(gx, gy), held)
@@ -367,7 +390,7 @@ def attack(stem, name, tag, keep_as, blows=6, lift=30, held="K", reach=70):
                 fresh = True
                 if any(e and e["who"] == me and e["verb"] != "missed"
                        for e in (Q.event(m) for _, m in Q.new_messages(log0, Q.combat_log(b.BOT_SAVE)))):
-                    first = b.save(keep_as + "-hit")
+                    first = b.save(keep_as + "hit")
                     note("%s: the first blow landed; kept %s, shot %s_blow_%d" % (tag, first, tag, k))
         b.wait(5)
         snap(tag)

@@ -47,7 +47,7 @@ nameable evidence is not ready to automate: rewrite the row or class it **You**.
 * **Memory.** `playbot.run` refuses to start under 3 GB free (`MIN_FREE_MB`) and logs why. A run that started short was
   killed by Windows mid-test. If it refuses, say so in the report rather than retrying all night.
 * **Checkpoints.** Every stage ends in a named save. Names are lowercase (Windows writes them that way whatever is
-  typed), and `playbot.save` never overwrites one: a taken name gets `-2`, and the log names the file it used.
+  typed), and `playbot.save` never overwrites one: a taken name gets `v2`, and the log names the file it used. Letters and digits only: the game drops a typed `-`.
 * **Dump the suspect before moving on.** When anything misbehaves, run `bot_qa.suspect(save, name, tag)`, or
   `python savequery.py state SAVE NAME`, before the next stage. It logs the creature's targets, categories, live
   specifiers, what is marked for deletion, its touch ovals, and who hit the player. The Bonewright "attacking under the
