@@ -27,6 +27,8 @@ PLATEAU = "4 Crypt/7 Doomed Plateau"
 MARKERS = ["Fixt undead truce", "Fixt the hill is calm", "Fixt dead struck", "Fixt herald met", "Fixt truce grace",
            "Fixt sworn to the Bonecaller", "Fixt door stopped you", "Fixt door warned you",
            "knights are frickin pissed at player", "Fixt Bonecaller hailed", "Fixt Bonecaller fights", "Fixt oath honoured", "Fixt oath broken"]
+# replies in the kit's first node: its menu.fragment entries, Bot orders., Go anywhere. and Nothing more.
+KIT_MENU = 14
 
 
 def note(msg):
@@ -88,18 +90,98 @@ def kit_jump(dest, companion="Fang"):
         b.walk_to(companion, near=100)
     b.choose(1)                                 # [TEST KIT] Open the playtest menu.
     rs = b.replies()
-    assert len(rs) == 13, "kit menu: %d replies" % len(rs)
+    assert len(rs) == KIT_MENU, "kit menu: %d replies" % len(rs)
     b.choose(6)                                   # Character setup.
     assert len(b.replies()) == 7
     b.choose(1)                                   # Make me hard to kill.
     b.choose(7)                                   # Back, to the menu
     rs = b.replies()
-    assert len(rs) == 13, "kit menu again: %d replies" % len(rs)
+    assert len(rs) == KIT_MENU, "kit menu again: %d replies" % len(rs)
     b.choose(len(rs) - 1)                         # Go anywhere.
     for n, (nid, idx, count) in enumerate(steps):
         rs = b.replies()
         assert len(rs) == count, "node %s: %d replies on screen, %d expected" % (nid, len(rs), count)
         b.choose(idx, settle=2 if n + 1 < len(steps) else 30)
+
+
+def open_kit(companion="Fang"):
+    """A companion's conversation, then [TEST KIT] Open the playtest menu."""
+    for attempt in range(4):
+        b.save()
+        b.click_entity(companion, lift=10 if companion == "Fang" else 30)
+        b.wait(5)
+        if b.replies():
+            break
+        note("kit: no conversation from %s on try %d" % (companion, attempt + 1))
+        b.walk_to(companion, near=100)
+    b.choose(1)
+    rs = b.replies()
+    assert len(rs) == KIT_MENU, "kit menu: %d replies" % len(rs)
+
+
+def order(label, companion="Fang", hard=True, settle=30):
+    """Run one of the staged bot orders (bot_orders.py) from a companion's kit menu. The orders are paged ten to a node
+    in staging order, with More... and Back. after each page; `hard` first takes "Make me hard to kill"."""
+    import bot_orders
+    labels = bot_orders.staged()
+    assert label in labels, "not staged: %s (staged: %s)" % (label, labels)
+    open_kit(companion)
+    if hard:
+        b.choose(6)                               # Character setup.
+        assert len(b.replies()) == 7
+        b.choose(1)                               # Make me hard to kill.
+        b.choose(7)                               # Back, to the menu
+        assert len(b.replies()) == KIT_MENU
+    b.choose(KIT_MENU - 2)                        # Bot orders.
+    i = labels.index(label)
+    pages = [labels[k:k + 10] for k in range(0, len(labels), 10)]
+    for n in range(i // 10):
+        assert len(b.replies()) == len(pages[n]) + 2, "orders page %d" % (n + 1)
+        b.choose(len(pages[n]) + 1)               # More...
+    page = pages[i // 10]
+    expect = len(page) + (2 if i // 10 + 1 < len(pages) else 1)
+    assert len(b.replies()) == expect, "orders page: %d replies, %d expected" % (len(b.replies()), expect)
+    note("order: %s" % label)
+    b.choose(i % 10 + 1, settle=settle)
+
+
+def batch(name, jobs, wait_minutes=60, retry_failed=False):
+    """Run jobs [(tag, fn)] in order, keeping progress in playbot_shots/batch_NAME.json so a rerun after a stop starts
+    at the first job not yet finished (2026-12-14: a batch was stopped for low memory six rows from its end, and all of
+    it would have run again). A job short of memory waits for it, up to `wait_minutes`, rather than failing: Windows
+    Update can hold 2 GB for an hour. A failed job is recorded and skipped on a rerun unless `retry_failed`."""
+    import json
+    import time
+    path = P / ("batch_%s.json" % name)
+    try:
+        done = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        done = {}
+    for tag, fn in jobs:
+        if done.get(tag) == "done" or (done.get(tag, "").startswith("failed") and not retry_failed):
+            note("batch %s: %s already %s" % (name, tag, done[tag][:80]))
+            continue
+        until = time.time() + wait_minutes * 60
+        while True:
+            free = b.free_memory_mb()
+            if free >= b.MIN_FREE_MB or time.time() > until:
+                break
+            note("batch %s: %s waits, %d MB free" % (name, tag, free))
+            time.sleep(60)
+        try:
+            fn()
+            done[tag] = "done"
+        except b.LowMemory as e:
+            note("batch %s: stopped at %s, %s" % (name, tag, e))
+            break
+        except Exception as e:
+            done[tag] = "failed %r" % e
+            note("batch %s: %s FAILED %r" % (name, tag, e))
+            if b.running():
+                b.quit_game()
+        finally:
+            path.write_text(json.dumps(done, indent=1) + "\n", encoding="utf-8")
+    return done
 
 
 def prep(dest, name):
@@ -317,7 +399,21 @@ def target(stem, name, clear=50):
 PARTY = {"Player1", "Fang", "Distressed Sailor"}
 
 
-def attack(stem, name, tag, keep_as, blows=6, lift=30, held="K", reach=70, settle=0):
+def _target_now(name, tag, clear, waits=5):
+    """target() on a fresh save, waiting out a companion standing in the way: in a fight they step off within seconds,
+    and LT12 and TH8 gave up on the troll chief the first time Fang stood beside it."""
+    for k in range(waits + 1):
+        near = target(b.BOT_SAVE, name, clear)
+        if near or not target(b.BOT_SAVE, name, 0):
+            return near
+        if k < waits:
+            note("%s: a companion is beside the %s; waiting 2 s (%d)" % (tag, name, k + 1))
+            b.wait(2)
+            b.save()
+    return None
+
+
+def attack(stem, name, tag, keep_as, blows=6, lift=30, held="K", reach=70, settle=0, clear=50):
     """Force an attack on the nearest creature `name` (its level-part name): click it with K held `blows` times, a save
     read between blows to follow it, then save.
 
@@ -347,7 +443,7 @@ def attack(stem, name, tag, keep_as, blows=6, lift=30, held="K", reach=70, settl
             if not fresh:
                 b.save()
             fresh = False
-            near = target(b.BOT_SAVE, name)
+            near = _target_now(name, tag, clear)
             if not near:
                 note("%s: no living %s clear of the party in the save (blow %d)" % (tag, name, k))
                 break
@@ -364,7 +460,7 @@ def attack(stem, name, tag, keep_as, blows=6, lift=30, held="K", reach=70, settl
                     note("%s: walking up opened a conversation; closing it" % tag)
                     b.choose(len(b.replies()), settle=3)
                 b.save()
-                near = target(b.BOT_SAVE, name)
+                near = _target_now(name, tag, clear)
                 if not near:
                     note("%s: after the walk up, no living %s clear of the party (blow %d)" % (tag, name, k))
                     break

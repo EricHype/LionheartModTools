@@ -41,6 +41,36 @@ observation that settles whether the three faction tiers stack or replace each o
 The menu loops, so effects stack — three presses of the rank option reaches Champion, and
 does it through the accumulation cascade rather than around it.
 
+## Bot orders
+
+`Bot orders.` in the menu's first node runs set-up steps the play bot asked for, so a test starts in its situation
+instead of walking and fighting its way there. `bot_orders.py` in the tools root builds an order from the engine's own
+actions and stages a batch (`stage([(label, action), ...])`), which writes `orders.json` and rebuilds the kit:
+
+| | |
+|---|---|
+| `near(map, name)` | the kit's own teleport, to any named level part, including a spawned creature |
+| `give(item)` | hands over an item, as vanilla's quest rewards do |
+| `gold(n)` | money |
+| `quest_state(q, s)`, `quest_done(q)`, `quest_failed(q)` | sets a quest's journal state |
+| `var(attr, v)` | a scripting variable, in the form the game records |
+| `kill(name)` | 99,999 unavoidable damage; no killer and no XP, so a row about who killed it uses the bot's own attack |
+| `weaken(name, leave)` | down to `leave` hit points and never further, so the killing blow is the bot's own |
+| `expose(name)` | -95% armor class on a creature, vanilla's own curse figure, so the bot's blows land |
+| `modify(who, attr, v, percent)` | any derived attribute, on the player or a named creature |
+| `several(...)` | one order that runs several |
+
+`weaken` works the health out in the game, because a save records only the damage a creature has taken: fifteen pains of
+16,384 down to 1, each only if the creature would keep `leave` after it.
+
+An order runs in the map you are in, so a teleport and an order on its target are two orders, run one after the other.
+`bot_qa.batch(name, jobs)` runs a list of rows and keeps its progress in `playbot_shots/batch_NAME.json`, so a run
+stopped partway picks up at the next unfinished row. It waits for free memory rather than failing.
+
+The bot runs one with `bot_qa.order(label)`, from any companion's menu. Each order runs once and closes the
+conversation. Staging rebuilds data.dat, so a run stages all its orders at once. A set-up proves the outcome of a row,
+not the road to it, so keep real walked routes for the roads that matter.
+
 ## Weapon models under test
 
 The newest menu node, `9010`, probes one unproven engine behaviour: whether an

@@ -9,3 +9,5 @@ playbot_cal.json
 playbot_shots/
 playbot_text/
 mods/playtest-kit/jump.fragment
+mods/playtest-kit/orders.fragment
+mods/playtest-kit/orders.json

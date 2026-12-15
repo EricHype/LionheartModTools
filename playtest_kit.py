@@ -58,11 +58,14 @@ def kit_menu():
     menu = (KIT / "menu.fragment").read_bytes().decode("latin-1")
     last = "Requirement=!None" + CR + "Reply Text=Nothing more."
     assert menu.index(last) < menu.index(DASH)    # the first one is node 9000's
+    # Bot orders before Go anywhere, so Go anywhere stays second to last, where the play bot picks it
+    orders = "Requirement=!None" + CR + "Reply Text=Bot orders. (set-up steps for the play bot)" + CR + "Go to node ID=9300 bot orders p1" + CR + CR
     go = "Requirement=!None" + CR + "Reply Text=Go anywhere. (any spawn point of any map)" + CR + "Go to node ID=9100 go anywhere" + CR + CR
-    menu = menu.replace(last, go + last, 1)
+    menu = menu.replace(last, orders + go + last, 1)
     jump = (KIT / "jump.fragment").read_bytes().decode("latin-1")
+    order_nodes = (KIT / "orders.fragment").read_bytes().decode("latin-1")
     k = menu.rstrip(CR)
-    return k + CR + CR + DASH + CR + jump
+    return k + CR + CR + DASH + CR + jump.rstrip(CR) + CR + CR + DASH + CR + order_nodes
 
 
 def probe_hooked(t):
@@ -114,12 +117,14 @@ def enabled():
 
 
 def on():
+    # the menus first: every hooked tree below carries them
+    subprocess.run([sys.executable, str(KIT / "build_jump_menu.py")], check=True)
+    subprocess.run([sys.executable, str(KIT / "build_orders.py")], check=True)
     for rel, nodes in TREES.items():
         t, src = base_tree(rel)
         out = KIT / "files" / rel; out.parent.mkdir(parents=True, exist_ok=True)
         out.write_bytes(hooked(t, nodes).encode("latin-1"))
         print(f"{rel.split('/')[-1]}: hooked {len(nodes)} node(s) over the {src} tree")
-    subprocess.run([sys.executable, str(KIT / "build_jump_menu.py")], check=True)
     subprocess.run([sys.executable, str(KIT / "build_turn_probe.py")], check=True)
     subprocess.run([sys.executable, str(KIT / "build_hit_counter.py")], check=True)
     t, src = base_tree(COMPANION_TREE)

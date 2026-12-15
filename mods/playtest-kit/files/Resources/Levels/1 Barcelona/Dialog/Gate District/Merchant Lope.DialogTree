@@ -1539,6 +1539,10 @@ Reply Text=Companion inventory probe.
 Go to node ID=9020 companion inventory
 
 Requirement=!None
+Reply Text=Bot orders. (set-up steps for the play bot)
+Go to node ID=9300 bot orders p1
+
+Requirement=!None
 Reply Text=Go anywhere. (any spawn point of any map)
 Go to node ID=9100 go anywhere
 
@@ -8486,6 +8490,20 @@ Warp Behavior=
 }
 
 Requirement=!None
+Reply Text=Fixt herald ring 9 meets you
+Go to node ID=
+Custom Action=CTeleportAction
+{
+Return to map=definitely soon
+New Map Name=4 Crypt/7 Doomed Plateau
+New Location=Fixt herald ring 9 meets you
+Who To Switch=$Instigator
+Relative Position=0
+Ignore Party Ready Rules=1
+Warp Behavior=
+}
+
+Requirement=!None
 Reply Text=Back.
 Go to node ID=9104 4 Crypt p1
 
@@ -13972,4 +13990,555 @@ Go to node ID=921043 Woodcutter Home interior p1
 Requirement=!None
 Reply Text=Back.
 Go to node ID=9100 go anywhere
+
+------------------------------------------------------------
+Node ID=9300 bot orders p1
+Text=Bot orders. (set-up steps the play bot asked for; each one runs and closes the menu)
+Should Have Voiceover=0
+
+Requirement=!None
+Reply Text=near the troll chief
+Go to node ID=
+Custom Action=CTeleportAction
+{
+Return to map=definitely soon
+New Map Name=Sewers/05 Troll Pit
+New Location=Troll Chief
+Who To Switch=$Instigator
+Relative Position=0
+Ignore Party Ready Rules=1
+Warp Behavior=
+}
+
+Requirement=!None
+Reply Text=a hide, then near the troll chief
+Go to node ID=
+Custom Action=CMultipleActionsAction
+{
+Action=Array
+{
+Item Count=2
+Action=CActionGiveStandardInventoryItem
+{
+Who to give to=$instigator
+Delete Trigger=0
+Notify Player=1
+Inventory Item To Give=Inventory/Specific Item Cans/Quest Items/Lava Troll Hide
+Additions to add=Array
+{
+Item Count=0
+}
+}
+Action=CTeleportAction
+{
+Return to map=definitely soon
+New Map Name=Sewers/05 Troll Pit
+New Location=Troll Chief
+Who To Switch=$Instigator
+Relative Position=0
+Ignore Party Ready Rules=1
+Warp Behavior=
+}
+}
+}
+
+Requirement=!None
+Reply Text=kill the troll chief
+Go to node ID=
+Custom Action=CPainAction
+{
+Hit Points=99999
+Damage Type=Unavoidable
+Sound=!None.wav
+Target=Troll Chief
+}
+
+Requirement=!None
+Reply Text=near Sahar
+Go to node ID=
+Custom Action=CTeleportAction
+{
+Return to map=definitely soon
+New Map Name=2 Montserrat/02 Druid Council Level2
+New Location=Sahar
+Who To Switch=$Instigator
+Relative Position=0
+Ignore Party Ready Rules=1
+Warp Behavior=
+}
+
+Requirement=!None
+Reply Text=expose Sahar
+Go to node ID=
+Custom Action=CAddCharacterModifierToCharacterAction
+{
+Modifier Description=
+Modification is permanent=0
+Character to modify=Sahar
+Modifiers=Array
+{
+Item Count=1
+Modifier=CCharacterModifierDerivedAttribute
+{
+Modification Amount=CConstant
+{
+Constant Value=-95
+}
+Modification amount is a percent=1
+Allow Accumulation=0
+Derived character attribute to modify=Derived Character Attributes/(AC) Armor Class
+}
+}
+OPTIONAL Duration=
+Expression Context=Sahar
+}
+
+Requirement=!None
+Reply Text=expose and weaken Sahar
+Go to node ID=
+Custom Action=CMultipleActionsAction
+{
+Action=Array
+{
+Item Count=2
+Action=CAddCharacterModifierToCharacterAction
+{
+Modifier Description=
+Modification is permanent=0
+Character to modify=Sahar
+Modifiers=Array
+{
+Item Count=1
+Modifier=CCharacterModifierDerivedAttribute
+{
+Modification Amount=CConstant
+{
+Constant Value=-95
+}
+Modification amount is a percent=1
+Allow Accumulation=0
+Derived character attribute to modify=Derived Character Attributes/(AC) Armor Class
+}
+}
+OPTIONAL Duration=
+Expression Context=Sahar
+}
+Action=CMultipleActionsAction
+{
+Action=Array
+{
+Item Count=15
+Action=CIfAction
+{
+If=CExpressionAction
+{
+Expression=CIsGreaterThanOrEqual
+{
+Operand1=CExpressionHitPointsRemaining
+{
+}
+Operator=
+Operand2=CConstant
+{
+Constant Value=16389
+}
+}
+Character to get attributes from=Sahar
+}
+Then=CPainAction
+{
+Hit Points=16384
+Damage Type=Unavoidable
+Sound=!None.wav
+Target=Sahar
+}
+Else=
+Return failure if the If failes=0
+}
+Action=CIfAction
+{
+If=CExpressionAction
+{
+Expression=CIsGreaterThanOrEqual
+{
+Operand1=CExpressionHitPointsRemaining
+{
+}
+Operator=
+Operand2=CConstant
+{
+Constant Value=8197
+}
+}
+Character to get attributes from=Sahar
+}
+Then=CPainAction
+{
+Hit Points=8192
+Damage Type=Unavoidable
+Sound=!None.wav
+Target=Sahar
+}
+Else=
+Return failure if the If failes=0
+}
+Action=CIfAction
+{
+If=CExpressionAction
+{
+Expression=CIsGreaterThanOrEqual
+{
+Operand1=CExpressionHitPointsRemaining
+{
+}
+Operator=
+Operand2=CConstant
+{
+Constant Value=4101
+}
+}
+Character to get attributes from=Sahar
+}
+Then=CPainAction
+{
+Hit Points=4096
+Damage Type=Unavoidable
+Sound=!None.wav
+Target=Sahar
+}
+Else=
+Return failure if the If failes=0
+}
+Action=CIfAction
+{
+If=CExpressionAction
+{
+Expression=CIsGreaterThanOrEqual
+{
+Operand1=CExpressionHitPointsRemaining
+{
+}
+Operator=
+Operand2=CConstant
+{
+Constant Value=2053
+}
+}
+Character to get attributes from=Sahar
+}
+Then=CPainAction
+{
+Hit Points=2048
+Damage Type=Unavoidable
+Sound=!None.wav
+Target=Sahar
+}
+Else=
+Return failure if the If failes=0
+}
+Action=CIfAction
+{
+If=CExpressionAction
+{
+Expression=CIsGreaterThanOrEqual
+{
+Operand1=CExpressionHitPointsRemaining
+{
+}
+Operator=
+Operand2=CConstant
+{
+Constant Value=1029
+}
+}
+Character to get attributes from=Sahar
+}
+Then=CPainAction
+{
+Hit Points=1024
+Damage Type=Unavoidable
+Sound=!None.wav
+Target=Sahar
+}
+Else=
+Return failure if the If failes=0
+}
+Action=CIfAction
+{
+If=CExpressionAction
+{
+Expression=CIsGreaterThanOrEqual
+{
+Operand1=CExpressionHitPointsRemaining
+{
+}
+Operator=
+Operand2=CConstant
+{
+Constant Value=517
+}
+}
+Character to get attributes from=Sahar
+}
+Then=CPainAction
+{
+Hit Points=512
+Damage Type=Unavoidable
+Sound=!None.wav
+Target=Sahar
+}
+Else=
+Return failure if the If failes=0
+}
+Action=CIfAction
+{
+If=CExpressionAction
+{
+Expression=CIsGreaterThanOrEqual
+{
+Operand1=CExpressionHitPointsRemaining
+{
+}
+Operator=
+Operand2=CConstant
+{
+Constant Value=261
+}
+}
+Character to get attributes from=Sahar
+}
+Then=CPainAction
+{
+Hit Points=256
+Damage Type=Unavoidable
+Sound=!None.wav
+Target=Sahar
+}
+Else=
+Return failure if the If failes=0
+}
+Action=CIfAction
+{
+If=CExpressionAction
+{
+Expression=CIsGreaterThanOrEqual
+{
+Operand1=CExpressionHitPointsRemaining
+{
+}
+Operator=
+Operand2=CConstant
+{
+Constant Value=133
+}
+}
+Character to get attributes from=Sahar
+}
+Then=CPainAction
+{
+Hit Points=128
+Damage Type=Unavoidable
+Sound=!None.wav
+Target=Sahar
+}
+Else=
+Return failure if the If failes=0
+}
+Action=CIfAction
+{
+If=CExpressionAction
+{
+Expression=CIsGreaterThanOrEqual
+{
+Operand1=CExpressionHitPointsRemaining
+{
+}
+Operator=
+Operand2=CConstant
+{
+Constant Value=69
+}
+}
+Character to get attributes from=Sahar
+}
+Then=CPainAction
+{
+Hit Points=64
+Damage Type=Unavoidable
+Sound=!None.wav
+Target=Sahar
+}
+Else=
+Return failure if the If failes=0
+}
+Action=CIfAction
+{
+If=CExpressionAction
+{
+Expression=CIsGreaterThanOrEqual
+{
+Operand1=CExpressionHitPointsRemaining
+{
+}
+Operator=
+Operand2=CConstant
+{
+Constant Value=37
+}
+}
+Character to get attributes from=Sahar
+}
+Then=CPainAction
+{
+Hit Points=32
+Damage Type=Unavoidable
+Sound=!None.wav
+Target=Sahar
+}
+Else=
+Return failure if the If failes=0
+}
+Action=CIfAction
+{
+If=CExpressionAction
+{
+Expression=CIsGreaterThanOrEqual
+{
+Operand1=CExpressionHitPointsRemaining
+{
+}
+Operator=
+Operand2=CConstant
+{
+Constant Value=21
+}
+}
+Character to get attributes from=Sahar
+}
+Then=CPainAction
+{
+Hit Points=16
+Damage Type=Unavoidable
+Sound=!None.wav
+Target=Sahar
+}
+Else=
+Return failure if the If failes=0
+}
+Action=CIfAction
+{
+If=CExpressionAction
+{
+Expression=CIsGreaterThanOrEqual
+{
+Operand1=CExpressionHitPointsRemaining
+{
+}
+Operator=
+Operand2=CConstant
+{
+Constant Value=13
+}
+}
+Character to get attributes from=Sahar
+}
+Then=CPainAction
+{
+Hit Points=8
+Damage Type=Unavoidable
+Sound=!None.wav
+Target=Sahar
+}
+Else=
+Return failure if the If failes=0
+}
+Action=CIfAction
+{
+If=CExpressionAction
+{
+Expression=CIsGreaterThanOrEqual
+{
+Operand1=CExpressionHitPointsRemaining
+{
+}
+Operator=
+Operand2=CConstant
+{
+Constant Value=9
+}
+}
+Character to get attributes from=Sahar
+}
+Then=CPainAction
+{
+Hit Points=4
+Damage Type=Unavoidable
+Sound=!None.wav
+Target=Sahar
+}
+Else=
+Return failure if the If failes=0
+}
+Action=CIfAction
+{
+If=CExpressionAction
+{
+Expression=CIsGreaterThanOrEqual
+{
+Operand1=CExpressionHitPointsRemaining
+{
+}
+Operator=
+Operand2=CConstant
+{
+Constant Value=7
+}
+}
+Character to get attributes from=Sahar
+}
+Then=CPainAction
+{
+Hit Points=2
+Damage Type=Unavoidable
+Sound=!None.wav
+Target=Sahar
+}
+Else=
+Return failure if the If failes=0
+}
+Action=CIfAction
+{
+If=CExpressionAction
+{
+Expression=CIsGreaterThanOrEqual
+{
+Operand1=CExpressionHitPointsRemaining
+{
+}
+Operator=
+Operand2=CConstant
+{
+Constant Value=6
+}
+}
+Character to get attributes from=Sahar
+}
+Then=CPainAction
+{
+Hit Points=1
+Damage Type=Unavoidable
+Sound=!None.wav
+Target=Sahar
+}
+Else=
+Return failure if the If failes=0
+}
+}
+}
+}
+}
+
+Requirement=!None
+Reply Text=Back.
+Go to node ID=9000 playtest menu
 }
