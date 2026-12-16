@@ -42,8 +42,9 @@ GB16 pass; SP8, E3, TR9, EB18, G11 partly settled.
 
 ## Found, for you to look at
 
-* **DN6, likely fail.** The Mine Foreman's can is named "Goblin Striker", so he should log as that, not "Mongol
-  Goblin Officer". Both names went in on 2026-10-07. Confirm with a hit on a live one, then fix the row or the can.
+* **DN6 is a stale row, not a fail.** The Mine Foreman's can is named "Goblin Striker" and the log prints the can's
+  name, which Fixt's test route already notes (0.60.3: "a hat goblin logs Goblin Striker"). The row's "Mongol Goblin
+  Officer" predates that finding.
 * **Duplicate perks.** Goblin Chum and Goblin Champion are each held twice, which started between beforemachiavelli
   and beforenecro, on the dark Wielder path. "Fernand learns Dodger." also printed twice when Fang's menu opened.
 * **LD13, possible fail.** "Convince DaVinci to Join the Dark Wielders" is still active, if you reported to Relican.

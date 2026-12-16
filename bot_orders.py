@@ -124,6 +124,38 @@ def relay(name):
     return B("CTriggerRelayAction", [("Relay Name", name)])
 
 
+def delay(secs, action):
+    return B("CDelayAction", [("Next Action", action.rstrip(CR)), ("Delay", str(secs)), ("Plus or Minus", "0"), ("Forget Trigger", "0")])
+
+
+def weaken_rounds(name, leave=5, rounds=3, start=0):
+    """weaken() `rounds` times a second apart, after `start` seconds: one pass left Sahar at 28 of 165 HP, likely because
+    a pain registers on the next tick, so the ladder's later checks still saw the old health."""
+    return several(*[delay(start + k, weaken(name, leave)) for k in range(rounds)])
+
+
+def kill_all(names):
+    return several(*[kill(n) for n in names])
+
+
+def tide(n):
+    """The crypt's war tide, moved the way its levers move it: a permanent, accumulating modifier."""
+    mod = B("CCharacterModifierDerivedAttribute", [("Modification Amount", B("CConstant", [("Constant Value", str(n))])),
+                                                   ("Modification amount is a percent", "0"), ("Allow Accumulation", "1"),
+                                                   ("Derived character attribute to modify",
+                                                    "Derived Character Attributes/Game Scripting Variables/Crypt War Tide")])
+    return B("CAddCharacterModifierToCharacterAction", [("Modifier Description", "Crypt war tide"), ("Modification is permanent", "1"),
+                                                         ("Character to modify", "Player#1-9#"),
+                                                         ("Modifiers", B("Array", [("Item Count", "1"), ("Modifier", mod)])),
+                                                         ("OPTIONAL Duration", ""), ("Expression Context", "$Instigator")])
+
+
+def show_node(tree, node, speaker):
+    """Open a dialogue node directly, as a map does, so its replies' gates can be read off the screen."""
+    return B("CDisplayDialogTreeAction", [("Dialog Tree File", tree), ("Node ID", node), ("Speaker", speaker),
+                                          ("Player Being Spoken To", "$Instigator")])
+
+
 def several(*actions):
     arr = "Array" + CR + "{" + CR + "Item Count=" + str(len(actions)) + CR + "".join("Action=" + a for a in actions) + "}" + CR
     return "CMultipleActionsAction" + CR + "{" + CR + "Action=" + arr + "}" + CR

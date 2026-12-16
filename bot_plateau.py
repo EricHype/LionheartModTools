@@ -27,7 +27,8 @@ def jump(stem="beforefloor2", tough=True, factions=()):
     b.choose(1)                                   # [TEST KIT] Open the playtest menu.
     rs = b.replies()
     b.step("menu replies: %d" % len(rs))
-    assert len(rs) == 13, rs   # the menu's replies, Go anywhere included
+    from bot_qa import KIT_MENU
+    assert len(rs) == KIT_MENU, rs   # the menu's replies, Bot orders and Go anywhere included
     if tough or factions:
         b.choose(6)                               # Character setup.
         rs = b.replies()
@@ -42,7 +43,7 @@ def jump(stem="beforefloor2", tough=True, factions=()):
             b.choose(7)                           # Back, to Character setup
         b.choose(7)                               # Back, to the menu
         rs = b.replies()
-        assert len(rs) == 13, rs                  # the menu's replies, Go anywhere included
+        assert len(rs) == KIT_MENU, rs            # the menu's replies, Bot orders and Go anywhere included
     b.choose(2, settle=20)                        # The Doomed Plateau
     b.shot(str(P / "plateau_arrival.png"))
 

@@ -76,18 +76,44 @@ def start(stem):
     b.load_save(stem, 30)
 
 
+COMPANION_ROOT = 7       # replies on a companion's first node with the kit on: [TEST KIT] first
+
+
+def _companion_talk(companion):
+    """Click the companion until their own conversation opens. A click can land on whoever stands by them: a garrison
+    knight's talk (c66master, 2026-12-15), or one of the dead, which is a blow and breaks a truce (c66instr), so a
+    conversation with the wrong reply count is closed and the camera recentred before the next try."""
+    for attempt in range(5):
+        b.save()
+        try:
+            b.click_entity(companion, lift=10 if companion == "Fang" else 30)
+        except AssertionError as e:
+            # off screen (c66truce, 2026-12-15: Fang at game x 838); centre on the player, who he follows
+            note("kit: %s; centring on the player" % e)
+            b.centre_on_player()
+            continue
+        b.wait(5)
+        r = len(b.replies())
+        if r == COMPANION_ROOT:
+            return
+        if r:
+            note("kit: the click opened a %d-reply conversation, not %s's; closing it" % (r, companion))
+            for _ in range(4):
+                if not b.replies():
+                    break
+                b.choose(len(b.replies()), settle=3)
+            b.centre_on_player()
+            continue
+        note("kit: no conversation from %s on try %d" % (companion, attempt + 1))
+        b.walk_to(companion, near=100)
+    raise AssertionError("no conversation with %s in 5 tries" % companion)
+
+
 def kit_jump(dest, companion="Fang"):
     """The kit from a companion: Make me hard to kill, then Go anywhere to `dest` on the Plateau."""
     mp, dest = dest.split("|") if "|" in dest else (PLATEAU, dest)
     steps = path_to(mp, dest)
-    for attempt in range(4):
-        b.save()
-        b.click_entity(companion, lift=10 if companion == "Fang" else 30)
-        b.wait(5)
-        if b.replies():
-            break
-        note("kit: no conversation from %s on try %d" % (companion, attempt + 1))
-        b.walk_to(companion, near=100)
+    _companion_talk(companion)
     b.choose(1)                                 # [TEST KIT] Open the playtest menu.
     rs = b.replies()
     assert len(rs) == KIT_MENU, "kit menu: %d replies" % len(rs)
@@ -106,14 +132,7 @@ def kit_jump(dest, companion="Fang"):
 
 def open_kit(companion="Fang"):
     """A companion's conversation, then [TEST KIT] Open the playtest menu."""
-    for attempt in range(4):
-        b.save()
-        b.click_entity(companion, lift=10 if companion == "Fang" else 30)
-        b.wait(5)
-        if b.replies():
-            break
-        note("kit: no conversation from %s on try %d" % (companion, attempt + 1))
-        b.walk_to(companion, near=100)
+    _companion_talk(companion)
     b.choose(1)
     rs = b.replies()
     assert len(rs) == KIT_MENU, "kit menu: %d replies" % len(rs)

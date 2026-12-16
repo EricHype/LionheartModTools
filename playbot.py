@@ -465,6 +465,10 @@ def load_panel_open():
 
 def load_save(stem, settle=30):
     """From the main menu, load SaveGames/<stem>.sav. The list is newest first, one row per save."""
+    # the game's list takes in saves in subfolders too, so one there shifts every row below it (crypt66, 2026-12-15:
+    # a c66_stale folder sent a night of runs to the wrong saves)
+    nested = [p for p in (GAME / "SaveGames").rglob("*.sav") if p.parent != GAME / "SaveGames"]
+    assert not nested, "saves in a SaveGames subfolder shift the game's list: %s" % nested[:3]
     saves = sorted((GAME / "SaveGames").glob("*.sav"), key=lambda p: -p.stat().st_mtime)
     names = [p.stem.lower() for p in saves]
     assert stem.lower() in names, "no save %r in %s" % (stem, GAME / "SaveGames")
