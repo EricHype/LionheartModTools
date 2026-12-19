@@ -9,6 +9,15 @@ save for the save tools to read. It takes over the mouse and keyboard while it r
     python playbot.py click X Y               # left click at screen pixel X, Y
     python playbot.py key NAME                # tap a key: F1..F12, ESC, ENTER, SPACE, a letter or digit
     python playbot.py quit                    # end the game process
+    python playbot.py saves                   # the bot's saves, from the ledger (see below)
+    python playbot.py saves keep NAME [SECTION]   # keep NAME as a base for a QA section (e.g. PY, BC)
+    python playbot.py saves expire SECTION    # that section is done: its bases may go at the next prune
+    python playbot.py saves prune [--yes]     # delete every ledger save not kept; lists only, without --yes
+
+**The save ledger** (`playbot_saves.json`, beside this file). Every save `save()` makes is recorded with its run and
+file time. A prune deletes only recorded saves whose file is unchanged since the bot wrote it, so a player's save, or
+one the player later wrote over under the same name, is never touched. 183 unrecorded bot saves (2.1 GB) had piled up
+by 2026-12-17; prune at the end of a bot session, when the game is closed.
 
 A test is a sequence of these, usually from a script that imports this module.
 """
@@ -72,6 +81,7 @@ import winsound
 LOG = Path(__file__).resolve().parent / "playbot.log"
 _last_cursor = None
 _deadline = None
+_run_name = None
 
 
 class Stopped(Exception):
@@ -157,8 +167,10 @@ class run:
                 "short was killed by Windows mid-test (2026-12-10); close something or wait for Windows Update"
                 % (self.name, free, self.min_free_mb))
             raise LowMemory("%d MB free, %d needed" % (free, self.min_free_mb))
+        global _run_name
         _deadline = time.time() + self.minutes * 60
         _last_cursor = None
+        _run_name = self.name
         log("START %s -- hands off the mouse and keyboard for up to %d min; end: three rising notes, stop: two low buzzes"
             % (self.name, self.minutes))
         chime("start")
@@ -166,7 +178,8 @@ class run:
 
     def __exit__(self, kind, err, tb):
         global _deadline, _last_cursor
-        _deadline, _last_cursor = None, None
+        global _run_name
+        _deadline, _last_cursor, _run_name = None, None, None
         if kind is None:
             log("DONE %s" % self.name)
             chime("done")
@@ -593,10 +606,88 @@ def free_name(name):
     return "%sv%d" % (name, n)
 
 
-def save(name=BOT_SAVE, overwrite=None):
+# ---------------------------------------------------------------- the save ledger
+LEDGER = Path(__file__).resolve().parent / "playbot_saves.json"
+
+
+def _ledger():
+    import json
+    return json.loads(LEDGER.read_text(encoding="utf-8")) if LEDGER.exists() else {}
+
+
+def _write_ledger(d):
+    import json
+    LEDGER.write_text(json.dumps(d, indent=1, sort_keys=True) + "\n", encoding="utf-8")
+
+
+def record_save(name, keep=False, section=None):
+    """Note a save the bot made. Called by save(); call it for a save made some other way (a quicksave copied out)."""
+    f = SAVES / (name + ".sav")
+    d = _ledger()
+    old = d.get(name, {})
+    d[name] = {"made": time.strftime("%Y-%m-%d %H:%M"), "run": _run_name, "mtime": f.stat().st_mtime if f.exists() else None,
+               "keep": keep or old.get("keep", False), "section": section or old.get("section")}
+    _write_ledger(d)
+
+
+def keep_save(name, section=None):
+    """Mark a recorded save as a base worth keeping, optionally for a QA section (PY, BC...)."""
+    d = _ledger()
+    if name not in d:
+        f = SAVES / (name + ".sav")
+        assert f.exists(), "no such save: %s" % name
+        record_save(name)
+        d = _ledger()
+    d[name]["keep"] = True
+    if section:
+        d[name]["section"] = section
+    _write_ledger(d)
+
+
+def expire_section(section):
+    """A QA section is played out: its bases stop being kept."""
+    d = _ledger()
+    n = 0
+    for v in d.values():
+        if v.get("section") == section and v.get("keep"):
+            v["keep"] = False
+            n += 1
+    _write_ledger(d)
+    return n
+
+
+def prune(dry_run=True):
+    """Delete every recorded save that is not kept and whose file the bot wrote last. Returns [(name, what)]."""
+    d = _ledger()
+    out = []
+    for name, v in sorted(d.items()):
+        if v.get("keep"):
+            continue
+        f = SAVES / (name + ".sav")
+        if not f.exists():
+            out.append((name, "gone"))
+            if not dry_run:
+                del d[name]
+            continue
+        if v.get("mtime") is None or abs(f.stat().st_mtime - v["mtime"]) > 2:
+            out.append((name, "changed since the bot saved it: left alone"))
+            continue
+        out.append((name, "delete" if dry_run else "deleted"))
+        if not dry_run:
+            f.unlink()
+            del d[name]
+    if not dry_run:
+        _write_ledger(d)
+    return out
+
+
+def save(name=BOT_SAVE, overwrite=None, keep=False, section=None):
     """Save through the in-game menu as SaveGames/<name>.sav (the file is named after the description), and wait for
     it; returns the name it saved under. Escape, Save Game, clear the description, type the name, Save; the game returns
     to play by itself. No key quicksaves: F2 to F8 do not, and F7 and F9 are not tried.
+
+    Every save is recorded in the ledger. `keep=True` marks it as a base for later runs (with `section`, the QA rows
+    it serves); anything else goes at the next prune.
 
     The bot's scratch save (BOT_SAVE) is replaced each time. Any other name is a checkpoint a later stage or a person
     relies on, so it is never overwritten unless `overwrite=True`: a taken name gets a suffix (free_name) and the log
@@ -627,6 +718,7 @@ def save(name=BOT_SAVE, overwrite=None):
         wait(0.5)
         if f.exists() and f.stat().st_size == size:
             wait(0.5)
+            record_save(name, keep=keep, section=section)
             return name
         size = f.stat().st_size if f.exists() else -1
     raise RuntimeError("the save did not appear")
@@ -935,5 +1027,21 @@ if __name__ == "__main__":
         key(a[0])
     elif cmd == "quit":
         quit_game()
+    elif cmd == "saves":
+        sub_cmd = a[0] if a else "list"
+        if sub_cmd == "list":
+            for name, v in sorted(_ledger().items()):
+                there = (SAVES / (name + ".sav")).exists()
+                print("%-24s %s  %-5s %-6s %s%s" % (name, v.get("made"), "KEEP" if v.get("keep") else "", v.get("section") or "",
+                                                  v.get("run") or "", "" if there else "  (file gone)"))
+        elif sub_cmd == "keep":
+            keep_save(a[1], a[2] if len(a) > 2 else None)
+        elif sub_cmd == "expire":
+            print("%d base(s) no longer kept" % expire_section(a[1]))
+        elif sub_cmd == "prune":
+            for name, what in prune(dry_run="--yes" not in a):
+                print("%-24s %s" % (name, what))
+        else:
+            sys.exit(__doc__)
     else:
         sys.exit(__doc__)
