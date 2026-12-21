@@ -1,0 +1,85 @@
+CInventoryItem
+{
+	PlugIn Behaviors=Array
+	{
+		Item Count=4
+		PlugIn Behavior=CPlugInBehaviorAttack
+		{
+			Max Attack Range=35
+			Is Location Based=0
+			Can Use Slayer Mode=0
+			Can Use Sniper Mode=0
+			Action On Hit=
+			Action On Miss=
+		}
+		PlugIn Behavior=CInventoryItemPlugInBehaviorWeaponMelee
+		{
+		}
+		PlugIn Behavior=CPlugInBehaviorPlaySequence
+		{
+			Granny Animations=Array
+			{
+				Item Count=0
+			}
+			Sequence Name=Attack
+			Random Sequence Selection=1
+		}
+		PlugIn Behavior=CPlugInBehaviorDamage
+		{
+			Hit Or Miss=Damage Types/Damage Hit Or Miss/OneHandedMelee
+			Cache Hit Or Miss Result=1
+			Hit Margin=0
+			Damages=Array
+			{
+				Item Count=1
+				Damage=CXRPGDamage
+				{
+					Damage Type=Damage Types/Crushing
+					Damage Amount=CRandom
+					{
+						Operator=
+						Minimum=CConstant
+						{
+							Constant Value=77
+						}
+						Maximum=CConstant
+						{
+							Constant Value=77
+						}
+					}
+				}
+			}
+		}
+	}
+	Value=CConstant
+	{
+		Constant Value=0
+	}
+	Is Magic=0
+	Encumbrance=2
+	On the ground=!Unknown Model
+	Requirements=Array
+	{
+		Item Count=0
+	}
+	Display Name=Probe Cudgel
+	Description=(Probe) Always 77 crushing damage.
+	Inventory Window Images=Array
+	{
+		Basic=!Unknown Model
+		Better=!Unknown Model
+		Special=!Unknown Model
+	}
+	Whole Item Display Name=
+	Whole Item Description=
+	Number Of Additions Added=0
+	Slot Used In=Character Slot Types/!None
+	Sub Slot Used In=0
+	Number Hands Needed=None
+	Unique Select ID=0
+	IsCurrentlyUsedByPlayer=0
+	Catagory for display Grouping=Inventory/Grouping Catagories/!none
+	Inventory Addition Group=Inventory/!Unknown
+	Item Grade=Basic
+	Origonal Item=Inventory/Specific Item Cans/Misc Items/Playtest Fernand Probe
+}

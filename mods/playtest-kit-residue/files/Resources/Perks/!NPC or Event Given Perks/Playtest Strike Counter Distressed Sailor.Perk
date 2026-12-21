@@ -1,0 +1,39 @@
+CCharacterPerk
+{
+	PlugIn Behaviors=Array
+	{
+		Item Count=1
+		PlugIn Behavior=CPlugInBehaviorStrikeAction
+		{
+			Strike Action=CAddCharacterModifierToCharacterAction
+			{
+				Modifier Description=
+				Modification is permanent=0
+				Character to modify=Player1
+				Modifiers=Array
+				{
+					Item Count=1
+					Modifier=CCharacterModifierDerivedAttribute
+					{
+						Modification Amount=CConstant
+						{
+							Constant Value=1
+						}
+						Modification amount is a percent=0
+						Allow Accumulation=1
+						Derived character attribute to modify=Derived Character Attributes/Game Scripting Variables/Fixt Probe Strikes Distressed Sailor
+					}
+				}
+				OPTIONAL Duration=
+				Expression Context=Player1
+			}
+		}
+	}
+	Display Name=Playtest Strike Counter
+	Description=Playtest kit: counts this companion's strikes.
+	Requirements=Array
+	{
+		Item Count=0
+	}
+	Number of ranks=1
+}

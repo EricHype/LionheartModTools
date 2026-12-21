@@ -12,6 +12,13 @@ and rebuilds data.dat.
     python playtest_kit.py status
 
 `off` is what "remove it before testing a release for real" means.
+
+Both leave the kit's RESIDUE installed: a second mod, playtest-kit-residue, holding only the definitions a save can
+carry by name (the probe's and hit counter's variables, the strike-counter perks, the test items and their additions).
+A save made with the kit on names them, and without them it will not load: beforefloor2_2 (2026-12-19) carried the turn
+probe's AIs, and after 0.99.69 was installed without the kit it died on Fixt Probe GoToCombat. They are new files, not
+overrides, and nothing in the game reaches them without the kit's menu; the two additions that sit in a random-loot
+group ship in the residue with their group set to Inventory/!None, so they can never roll.
 """
 import json
 import re
@@ -24,6 +31,7 @@ HERE = Path(__file__).parent
 GAME = Path(r"C:\Program Files (x86)\GOG Galaxy\Games\Lionheart - Legacy of the Crusader")
 FIXT = Path.home() / "LionheartFixt" / "files"
 KIT = HERE / "mods" / "playtest-kit"
+RESIDUE = HERE / "mods" / "playtest-kit-residue"
 CR = "\r\n"
 DASH = "-" * 60
 HOOK = "Requirement=!None" + CR + "Reply Text=[TEST KIT] Open the playtest menu." + CR + "Go to node ID=9000 playtest menu" + CR + CR
@@ -116,6 +124,42 @@ def enabled():
     return json.loads((GAME / "mods" / "enabled.json").read_text(encoding="utf-8"))
 
 
+RESIDUE_DIRS = ("Resources/Derived Character Attributes/", "Resources/Perks/", "Resources/Inventory/")
+LOOT_GROUP = re.compile(r"(?m)^(\s*Inventory Addition Group=)(Inventory/Inventory Addition Groups/[^\r\n]*)")
+
+
+def build_residue():
+    """The kit's save-referenceable definitions, as a mod that stays installed when the kit is off (see the docstring)."""
+    files = RESIDUE / "files"
+    if files.exists():
+        for f in sorted(files.rglob("*"), reverse=True):
+            f.unlink() if f.is_file() else f.rmdir()
+    rels = []
+    for src in sorted((KIT / "files").rglob("*")):
+        rel = str(src.relative_to(KIT / "files")).replace("\\", "/")
+        if not src.is_file() or not rel.startswith(RESIDUE_DIRS):
+            continue
+        data = src.read_bytes()
+        if rel.endswith(".InventoryAddition"):
+            data = LOOT_GROUP.sub(lambda m: m.group(1) + "Inventory/!None", data.decode("latin-1")).encode("latin-1")
+            assert b"Inventory Addition Groups/" not in data, rel
+        out = files / rel
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_bytes(data)
+        rels.append(rel)
+    manifest = {"mod_format_version": 1, "id": "playtest-kit-residue", "name": "Playtest Kit residue", "version": "0.1.0",
+                "author": "vkays",
+                "description": "Not content. The Playtest Kit's variable, perk and test-item definitions, kept so a save made "
+                               "with the kit on still loads after the kit is turned off. Nothing reaches them without the kit.",
+                "files": rels}
+    (RESIDUE / "mod.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+    subprocess.run([sys.executable, str(HERE / "modmanager.py"), "install", "--no-build", str(RESIDUE), str(GAME)], check=True)
+    if "playtest-kit-residue" not in enabled():
+        mm("enable", "playtest-kit-residue")
+    print(f"residue: {len(rels)} definition(s) kept for saves made with the kit")
+    return rels
+
+
 def on():
     # the menus first: every hooked tree below carries them
     subprocess.run([sys.executable, str(KIT / "build_jump_menu.py")], check=True)
@@ -137,6 +181,7 @@ def on():
     subprocess.run([sys.executable, str(HERE / "modmanager.py"), "install", "--no-build", str(KIT), str(GAME)], check=True)
     if "playtest-kit" not in enabled():
         mm("enable", "playtest-kit")
+    build_residue()
     order = [m for m in enabled() if m != "playtest-kit"] + ["playtest-kit"]
     subprocess.run([sys.executable, str(HERE / "modmanager.py"), "reorder", ",".join(order), str(GAME)], check=True)
     mm("build")
@@ -144,10 +189,16 @@ def on():
 
 
 def off():
+    rels = build_residue()
     if "playtest-kit" in enabled():
         mm("disable", "playtest-kit")
     mm("build")
     verify(False)
+    with zipfile.ZipFile(GAME / "data.dat") as zf:
+        names = {n.lower() for n in zf.namelist()}
+    missing = [r for r in rels if r.lower() not in names]
+    assert not missing, missing
+    print(f"data.dat: residue present ({len(rels)} definitions), so saves made with the kit still load")
 
 
 def verify(expect):
