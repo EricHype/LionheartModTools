@@ -24,7 +24,7 @@ ROOT = "9100 go anywhere"
 
 # Named places that are not spawn points, for the play bot: a teleport names any level part (the Fixt crypt QA).
 EXTRA = {"Levels/4 Crypt/7 Doomed Plateau.zax": ["Fixt Bonecaller ground", "Fixt claim Bonewright", "Fixt claim Sergeant",
-                                                "Joan large skeleton2 bottom goto", "Fixt herald ring 9 meets you"]}
+                                                "Joan large skeleton2 bottom goto", "Fixt herald ring 9"]}
 
 
 def spawn_points(t):

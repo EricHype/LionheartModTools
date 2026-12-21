@@ -9912,13 +9912,13 @@ Warp Behavior=
 }
 
 Requirement=!None
-Reply Text=Fixt herald ring 9 meets you
+Reply Text=Fixt herald ring 9
 Go to node ID=
 Custom Action=CTeleportAction
 {
 Return to map=definitely soon
 New Map Name=4 Crypt/7 Doomed Plateau
-New Location=Fixt herald ring 9 meets you
+New Location=Fixt herald ring 9
 Who To Switch=$Instigator
 Relative Position=0
 Ignore Party Ready Rules=1
@@ -15419,59 +15419,125 @@ Text=Bot orders. (set-up steps the play bot asked for; each one runs and closes 
 Should Have Voiceover=0
 
 Requirement=!None
-Reply Text=to ring 7
+Reply Text=sworn, south of the knights
 Go to node ID=
-Custom Action=CTeleportAction
+Custom Action=CMultipleActionsAction
+{
+Action=Array
+{
+Item Count=5
+Action=CAddCharacterModifierToCharacterAction
+{
+Modifier Description=
+Modification is permanent=0
+Character to modify=$Instigator
+Modifiers=Array
+{
+Item Count=1
+Modifier=CCharacterModifierDerivedAttribute
+{
+Modification Amount=CConstant
+{
+Constant Value=1
+}
+Modification amount is a percent=0
+Allow Accumulation=0
+Derived character attribute to modify=Derived Character Attributes/Game Scripting Variables/Fixt Sworn to the Bonecaller
+}
+}
+OPTIONAL Duration=
+Expression Context=$Instigator
+}
+Action=CActivateAction
+{
+Target Name=Fixt sworn to the Bonecaller
+Play Activate Sound=0
+Delay Between Activations=0
+Warp Behavior=
+}
+Action=CActivateAction
+{
+Target Name=Fixt herald met
+Play Activate Sound=0
+Delay Between Activations=0
+Warp Behavior=
+}
+Action=CTriggerRelayAction
+{
+Relay Name=Fixt truce begins
+}
+Action=CTeleportAction
 {
 Return to map=definitely soon
 New Map Name=4 Crypt/7 Doomed Plateau
-New Location=Fixt herald ring 7
+New Location=Fixt arrival watch
 Who To Switch=$Instigator
 Relative Position=0
 Ignore Party Ready Rules=1
 Warp Behavior=
 }
+}
+}
 
 Requirement=!None
-Reply Text=to ring 6
+Reply Text=sworn, west of the knights
 Go to node ID=
-Custom Action=CTeleportAction
+Custom Action=CMultipleActionsAction
+{
+Action=Array
+{
+Item Count=5
+Action=CAddCharacterModifierToCharacterAction
+{
+Modifier Description=
+Modification is permanent=0
+Character to modify=$Instigator
+Modifiers=Array
+{
+Item Count=1
+Modifier=CCharacterModifierDerivedAttribute
+{
+Modification Amount=CConstant
+{
+Constant Value=1
+}
+Modification amount is a percent=0
+Allow Accumulation=0
+Derived character attribute to modify=Derived Character Attributes/Game Scripting Variables/Fixt Sworn to the Bonecaller
+}
+}
+OPTIONAL Duration=
+Expression Context=$Instigator
+}
+Action=CActivateAction
+{
+Target Name=Fixt sworn to the Bonecaller
+Play Activate Sound=0
+Delay Between Activations=0
+Warp Behavior=
+}
+Action=CActivateAction
+{
+Target Name=Fixt herald met
+Play Activate Sound=0
+Delay Between Activations=0
+Warp Behavior=
+}
+Action=CTriggerRelayAction
+{
+Relay Name=Fixt truce begins
+}
+Action=CTeleportAction
 {
 Return to map=definitely soon
 New Map Name=4 Crypt/7 Doomed Plateau
-New Location=Fixt herald ring 6
+New Location=Fixt herald ring 9
 Who To Switch=$Instigator
 Relative Position=0
 Ignore Party Ready Rules=1
 Warp Behavior=
 }
-
-Requirement=!None
-Reply Text=to Misc Crypt 4
-Go to node ID=
-Custom Action=CTeleportAction
-{
-Return to map=definitely soon
-New Map Name=4 Crypt/7 Doomed Plateau
-New Location=Fixt herald at Misc Crypt 4
-Who To Switch=$Instigator
-Relative Position=0
-Ignore Party Ready Rules=1
-Warp Behavior=
 }
-
-Requirement=!None
-Reply Text=to Ante Chamber gate
-Go to node ID=
-Custom Action=CTeleportAction
-{
-Return to map=definitely soon
-New Map Name=4 Crypt/7 Doomed Plateau
-New Location=Fixt herald at Ante Chamber gate
-Who To Switch=$Instigator
-Relative Position=0
-Ignore Party Ready Rules=1
-Warp Behavior=
 }
 
 Requirement=!None
