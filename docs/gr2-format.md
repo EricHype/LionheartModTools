@@ -249,7 +249,11 @@ field-by-field instead of skipped; this is expected, not a performance bug.
   vertices that bone influences**: recomputing them on two shipped models matched the
   stored values to 0.00002. The vertex sector carries one marshalling entry (count, data
   offset, type sector, type offset) that must follow the new array. All other topology
-  tables are empty in 256 of 260 character models. Still missing: new skeletons, new
+  tables are empty in 256 of 260 character models. **Rigid parts** (player heads and
+  helmets, the Terror's head variations: 46 meshes) use a 32-byte vertex with no weights
+  (Position 3f, Normal 3f, TextureCoordinates0 2f) and bind exactly one bone; their OBB is
+  the box around the vertices *and the bone's origin*, in bone space, which matched all 46
+  to 0.00002. Still missing: new skeletons, new
   `.mdl16` manifests, and animation writing.
 - `Curve2`'s `Degree` field's precise interpolation semantics beyond "0 = near-constant"
   aren't confirmed in depth (not yet needed for anything attempted so far).

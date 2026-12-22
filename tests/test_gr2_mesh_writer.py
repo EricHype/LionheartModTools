@@ -5,7 +5,9 @@
 Needs the game's `data.dat.vanilla.bak`; the tests skip without it. Writes only to a temporary folder.
 
 In-game check, 2026-12-22: the bear cub (Fang) subdivided to 1,624 triangles with each new vertex pushed out 12 units
-loaded, rendered swollen beside the vanilla bear's screenshot, and played its idle without tearing.
+loaded, rendered swollen beside the vanilla bear's screenshot, and played its idle without tearing. Rigid parts, the
+same day: the player's helmet subdivided with new vertices pushed out 15 units rendered as a ball about three times
+the head's size and stayed on the head through a walk.
 """
 from __future__ import annotations
 
@@ -40,7 +42,10 @@ def mesh_arrays(path: Path) -> dict:
         names = [field(r, "BoneName").value for r in bb]
         verts = []
         for v in field(field(m, "PrimaryVertexData").value, "Vertices").value:
-            ws, bi = flat(field(v, "BoneWeights")), flat(field(v, "BoneIndices"))
+            if field(v, "BoneWeights") is None:  # rigid part: one bone, all weight
+                ws, bi = [255, 0, 0, 0], [0, 0, 0, 0]
+            else:
+                ws, bi = flat(field(v, "BoneWeights")), flat(field(v, "BoneIndices"))
             verts.append((tuple(round(c, 4) for c in flat(field(v, "Position"))),
                           tuple(round(c, 4) for c in flat(field(v, "Normal"))),
                           tuple(round(c, 4) for c in flat(field(v, "TextureCoordinates0"))),
@@ -153,6 +158,66 @@ class MeshWriterTest(unittest.TestCase):
         (self.dir / j["buffers"][0]["uri"]).exists() or self.skipTest("buffer missing")
         with self.assertRaisesRegex(ValueError, "lacks"):
             w.write(str(self.src), str(bad), str(self.dir / "bad.gr2"))
+
+
+HEAD = "Resources/Models3D/Player Characters/Male/Heads/Human1.MODEL.GR2"
+
+
+@unittest.skipUnless(DAT.is_file(), "needs data.dat.vanilla.bak")
+class RigidPartTest(unittest.TestCase):
+    """Player heads and helmets: 32-byte vertices, no weights, one bone binding."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.tmp = tempfile.TemporaryDirectory()
+        cls.dir = Path(cls.tmp.name)
+        cls.src = cls.dir / "head.gr2"
+        with zipfile.ZipFile(DAT) as z:
+            cls.src.write_bytes(z.read(HEAD))
+        cls.gltf = cls.dir / "head.gltf"
+        g2g.export_model(str(cls.src), str(cls.gltf), [])
+        cls.orig = mesh_arrays(cls.src)
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.tmp.cleanup()
+
+    def test_unchanged_round_trips(self):
+        out = self.dir / "same.gr2"
+        w.write(str(self.src), str(self.gltf), str(out))
+        new = mesh_arrays(out)
+        for name, o in self.orig.items():
+            n = new[name]
+            self.assertEqual([v[:3] for v in o["verts"]], [v[:3] for v in n["verts"]])
+            self.assertEqual(o["indices"], n["indices"])
+            self.assertEqual(o["boxes"].keys(), n["boxes"].keys())
+            for bone, (lo, hi) in n["boxes"].items():  # the box takes in the bone origin, as all 46 shipped ones do
+                for p, q in zip(lo + hi, o["boxes"][bone][0] + o["boxes"][bone][1]):
+                    self.assertAlmostEqual(p, q, places=4, msg=bone)
+
+    def test_new_topology(self):
+        doc = w.Gr2Doc(self.src.read_bytes())
+        gltf, bin_data = read_gltf_or_glb(self.gltf)
+        model = field(doc.root, "Models").value[0]
+        mesh = field(_group_repeated_records(field(model, "MeshBindings").value, ["Mesh"])[0], "Mesh").value
+        v, g, i = w.mesh_from_gltf(gltf, bin_data, 0, ["", ""])
+        sv, sg, si = subdivide(v, g, i)
+        w.replace_mesh(doc, mesh, w.skeleton_bones(doc, model), sv, sg, si)
+        out = self.dir / "sub.gr2"
+        out.write_bytes(doc.to_bytes())
+        new = next(iter(mesh_arrays(out).values()))
+        self.assertEqual(len(new["verts"]), len(sv))
+        self.assertEqual(len(new["indices"]), 4 * len(i))
+
+    def test_second_bone_is_refused(self):
+        doc = w.Gr2Doc(self.src.read_bytes())
+        gltf, bin_data = read_gltf_or_glb(self.gltf)
+        model = field(doc.root, "Models").value[0]
+        mesh = field(_group_repeated_records(field(model, "MeshBindings").value, ["Mesh"])[0], "Mesh").value
+        v, g, i = w.mesh_from_gltf(gltf, bin_data, 0, ["", ""])
+        v[0] = (v[0][0], ["HMA", "Bip01 Head"], [0.5, 0.5], v[0][3], v[0][4])
+        with self.assertRaisesRegex(ValueError, "rigid part"):
+            w.replace_mesh(doc, mesh, w.skeleton_bones(doc, model), v, g, i)
 
 
 if __name__ == "__main__":

@@ -24,7 +24,15 @@ Limits, checked rather than assumed:
   the primitive's position if no name matches.
 
 OBBMin/OBBMax are recomputed as the bounding box, in the bone's own space (InverseWorldTransform), of every vertex
-that bone influences. `--check` on an unchanged model compares that against the shipped values.
+that bone influences. On unchanged models that matches the shipped values to 0.00002.
+
+Two vertex layouts, taken from the template mesh:
+- skinned, 40 bytes: Position 3f, BoneWeights 4 u8, BoneIndices 4 u8, Normal 3f, TextureCoordinates0 2f;
+- rigid, 32 bytes: Position 3f, Normal 3f, TextureCoordinates0 2f. Player heads and helmets and the Terror's head
+  variations (46 meshes). A rigid part follows the one bone its template binds; the new mesh may be unskinned or
+  weighted to that bone only, and anything else is refused. Its box also takes in the bone's origin, as all 46 shipped
+  ones do.
+Together these cover 256 of the 260 character models; the other 4 carry adjacency tables and are refused.
 
 Usage:
     python gr2_mesh_writer.py <template.MODEL.GR2> <mesh.gltf|.glb> <out.MODEL.GR2>
@@ -169,8 +177,8 @@ def skeleton_bones(doc: Gr2Doc, model_fields) -> dict[str, dict]:
 def mesh_from_gltf(gltf: dict, bin_data: bytes, mesh_index: int, material_names: list[str]):
     """Returns (vertices, groups, indices, used_bone_names) for one glTF mesh.
     vertices: [(pos3, joint_names4, weights4_float, normal3, uv2)]; groups: [(material_index, tri_first, tri_count)]."""
-    skin = gltf["skins"][0]
-    joint_names = [gltf["nodes"][j].get("name", "") for j in skin["joints"]]
+    skin = gltf["skins"][0] if gltf.get("skins") else None   # an unskinned mesh is fine for a rigid part
+    joint_names = [gltf["nodes"][j].get("name", "") for j in skin["joints"]] if skin else []
     verts, groups, indices = [], [], []
     shared = {}
     for p_i, prim in enumerate(gltf["meshes"][mesh_index]["primitives"]):
@@ -178,10 +186,13 @@ def mesh_from_gltf(gltf: dict, bin_data: bytes, mesh_index: int, material_names:
         pos = read_accessor(gltf, bin_data, a["POSITION"])
         nor = read_accessor(gltf, bin_data, a["NORMAL"]) if "NORMAL" in a else [(0.0, 0.0, 1.0)] * len(pos)
         uv = read_accessor(gltf, bin_data, a["TEXCOORD_0"]) if "TEXCOORD_0" in a else [(0.0, 0.0)] * len(pos)
-        jo = read_accessor(gltf, bin_data, a["JOINTS_0"])
-        we = read_accessor(gltf, bin_data, a["WEIGHTS_0"])
-        if gltf["accessors"][a["WEIGHTS_0"]]["componentType"] != 5126:
-            raise ValueError("WEIGHTS_0 must be float; re-export from Blender with default settings")
+        if skin and "JOINTS_0" in a:
+            jo = read_accessor(gltf, bin_data, a["JOINTS_0"])
+            we = read_accessor(gltf, bin_data, a["WEIGHTS_0"])
+            if gltf["accessors"][a["WEIGHTS_0"]]["componentType"] != 5126:
+                raise ValueError("WEIGHTS_0 must be float; re-export from Blender with default settings")
+        else:
+            jo, we = [()] * len(pos), [()] * len(pos)
         idx = read_accessor(gltf, bin_data, prim["indices"])
         key = tuple(sorted(a.items()))
         if key in shared:                      # primitives sharing one vertex buffer (as gr2_to_gltf exports them)
@@ -213,6 +224,24 @@ def quantize_weights(ws: list[float]) -> list[int]:
 # Replace one mesh
 # ---------------------------------------------------------------------------
 
+SKINNED = {"Position", "BoneWeights", "BoneIndices", "Normal", "TextureCoordinates0"}
+RIGID = {"Position", "Normal", "TextureCoordinates0"}
+
+
+def _invert_affine(m: list[float]) -> list[float]:
+    """Inverse of a column-major 4x4 rigid/affine matrix (3x3 part inverted by cofactors)."""
+    a, b, c = m[0], m[4], m[8]
+    d, e, f = m[1], m[5], m[9]
+    g, h, i = m[2], m[6], m[10]
+    det = a * (e * i - f * h) - b * (d * i - f * g) + c * (d * h - e * g)
+    r = [(e * i - f * h) / det, (c * h - b * i) / det, (b * f - c * e) / det,
+         (f * g - d * i) / det, (a * i - c * g) / det, (c * d - a * f) / det,
+         (d * h - e * g) / det, (b * g - a * h) / det, (a * e - b * d) / det]
+    tx, ty, tz = m[12], m[13], m[14]
+    t = [-(r[0] * tx + r[1] * ty + r[2] * tz), -(r[3] * tx + r[4] * ty + r[5] * tz), -(r[6] * tx + r[7] * ty + r[8] * tz)]
+    return [r[0], r[3], r[6], 0.0, r[1], r[4], r[7], 0.0, r[2], r[5], r[8], 0.0, t[0], t[1], t[2], 1.0]
+
+
 EMPTY_TABLES = ["Indices16", "VertexToVertexMap", "VertexToTriangleMap", "SideToNeighborMap", "BonesForTriangle",
                 "TriangleToBoneIndices", "TriAnnotationSets"]
 
@@ -228,6 +257,32 @@ def replace_mesh(doc: Gr2Doc, mesh_fields, bones: dict, verts, groups, indices) 
     if field(mesh_fields, "MorphTargets").value or field(vd, "VertexAnnotationSets").value:
         raise ValueError(f"mesh {name!r} has morph targets or vertex annotations; not supported")
 
+    # --- vertex layout, read from the template's first two vertices
+    old_vertices = field(vd, "Vertices")
+    tv = old_vertices.value
+    assert len(tv) >= 2, "template mesh needs at least two vertices to read its stride"
+    v0 = field(tv[0], "Position").offset
+    stride = field(tv[1], "Position").offset - v0
+    layout = {e.name: (e.offset - v0, e) for e in tv[0]}
+    if set(layout) == SKINNED:
+        rigid = None
+    elif set(layout) == RIGID:
+        # A rigid part (player heads and helmets, the Terror's head variations) follows exactly one bone: the one the
+        # template binds. Its vertices are in that bone's space.
+        old_bb = _group_repeated_records(field(mesh_fields, "BoneBindings").value,
+                                         ["BoneName", "OBBMin", "OBBMax", "TriangleIndices"])
+        if len(old_bb) != 1:
+            raise ValueError(f"rigid mesh {name!r} binds {len(old_bb)} bones; expected 1")
+        rigid = field(old_bb[0], "BoneName").value
+        stray = {n for _, jn, w, _, _ in verts for n, x in zip(jn, w) if x > 0 and n != rigid}
+        if stray:
+            raise ValueError(f"mesh {name!r} is a rigid part that follows {rigid!r} only; "
+                             f"the new mesh is weighted to {sorted(stray)}")
+        verts = [(p, [rigid], [1.0], n, u) for p, _, _, n, u in verts]
+    else:
+        raise ValueError(f"mesh {name!r}: vertex fields {sorted(layout)} are neither the 40-byte skinned layout "
+                         f"nor the 32-byte rigid one")
+
     # --- bone bindings: the bones the new mesh uses, in skeleton order
     used = []
     for _, jn, w, _, _ in verts:
@@ -242,17 +297,6 @@ def replace_mesh(doc: Gr2Doc, mesh_fields, bones: dict, verts, groups, indices) 
         raise ValueError(f"mesh {name!r} binds {len(order)} bones; at most 256")
     local = {n: i for i, n in enumerate(order)}
 
-    # --- vertex layout, read from the template's first two vertices
-    old_vertices = field(vd, "Vertices")
-    tv = old_vertices.value
-    assert len(tv) >= 2, "template mesh needs at least two vertices to read its stride"
-    v0 = field(tv[0], "Position").offset
-    stride = field(tv[1], "Position").offset - v0
-    layout = {e.name: (e.offset - v0, e) for e in tv[0]}
-    expect = {"Position", "BoneWeights", "BoneIndices", "Normal", "TextureCoordinates0"}
-    if set(layout) != expect:
-        raise ValueError(f"mesh {name!r}: vertex fields {sorted(layout)} are not the 40-byte skinned layout")
-
     vblob = bytearray(stride * len(verts))
     influence = {n: [] for n in order}
     for k, (pos, jn, w, nor, uv) in enumerate(verts):
@@ -262,8 +306,9 @@ def replace_mesh(doc: Gr2Doc, mesh_fields, bones: dict, verts, groups, indices) 
         wq = quantize_weights([x for x, _ in live])
         base = k * stride
         struct.pack_into(E + "3f", vblob, base + layout["Position"][0], *pos)
-        struct.pack_into(E + "4B", vblob, base + layout["BoneWeights"][0], *wq)
-        struct.pack_into(E + "4B", vblob, base + layout["BoneIndices"][0], *[local[n] for _, n in live])
+        if not rigid:
+            struct.pack_into(E + "4B", vblob, base + layout["BoneWeights"][0], *wq)
+            struct.pack_into(E + "4B", vblob, base + layout["BoneIndices"][0], *[local[n] for _, n in live])
         struct.pack_into(E + "3f", vblob, base + layout["Normal"][0], *nor)
         struct.pack_into(E + "2f", vblob, base + layout["TextureCoordinates0"][0], *uv)
         for (x, n), q in zip(live, wq):
@@ -299,6 +344,8 @@ def replace_mesh(doc: Gr2Doc, mesh_fields, bones: dict, verts, groups, indices) 
     # BoneBindings: BoneName ptr, OBBMin 3f, OBBMax 3f, TriangleIndices [count][ptr] = 36 bytes
     bb = field(mesh_fields, "BoneBindings")
     rec = 36
+    if rigid:  # measured on all 46 shipped rigid meshes: the box also takes in the bone's origin
+        influence[rigid].append(tuple(mat4_apply(_invert_affine(bones[rigid]["iwt"]), (0.0, 0.0, 0.0))))
     bblob = bytearray(rec * len(order))
     boxes = {}
     for i, n in enumerate(order):

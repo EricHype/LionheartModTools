@@ -10,7 +10,7 @@ Read **"What the pipeline can import today"** first. It decides what kind of art
 |---|---|
 | Retexture an existing model | **Works.** A new texture can be written raw (`Encoding=1`); no BinkTC0 encoder is needed. |
 | Reshape an existing model, same vertex, triangle and bone counts | **Works** (`gr2_to_gltf.py` → Blender → `gltf_to_gr2.py`). |
-| A new mesh with its own topology, on a shipped model's skeleton | **Works** (`gr2_mesh_writer.py`, 2026-12-22): any vertex and triangle count, for 210 of the 260 character models. Not yet for the rigid parts (player heads and helmets) or the 4 models with adjacency tables. |
+| A new mesh with its own topology, on a shipped model's skeleton | **Works** (`gr2_mesh_writer.py`, 2026-12-22): any vertex and triangle count, for 256 of the 260 character models, player heads and helmets included (rigid, one bone). Not yet the 4 models with adjacency tables. |
 | A new model under its own name, beside the original | **Not yet.** No `.mdl16` manifest writer. Some creatures ship spare variant paths you can reuse (`docs/adding-a-new-character.md`, Recipe B1). |
 | New or edited animation clips | **Not yet.** Clips can be read and exported, not written. |
 
