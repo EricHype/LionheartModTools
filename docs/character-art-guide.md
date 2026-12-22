@@ -12,12 +12,14 @@ Read **"What the pipeline can import today"** first. It decides what kind of art
 | Reshape an existing model, same vertex, triangle and bone counts | **Works** (`gr2_to_gltf.py` → Blender → `gltf_to_gr2.py`). |
 | A new mesh with its own topology, on a shipped model's skeleton | **Works** (`gr2_mesh_writer.py`, 2026-12-22): any vertex and triangle count, for 256 of the 260 character models, player heads and helmets included (rigid, one bone). Not yet the 4 models with adjacency tables. |
 | A new model under its own name, beside the original | **Works** (`model_manifest.py`, 2026-12-22): a new manifest cloned from a shipped creature's, naming the new mesh and reusing that creature's animations. Proven in game (`docs/adding-a-new-character.md`, Recipe C). |
-| New or edited animation clips | **Not yet.** Clips can be read and exported, not written. |
+| Different proportions on a shipped skeleton (longer legs, shorter arms) | **Works** (`reproportion.py`, 2026-12-22): skeleton, mesh and clips changed together, as a new creature. Proven in game. |
+| New or edited animation clips | **Not yet.** Clips can be read and exported, and their position curves rescaled, but not authored. |
 
 What this means for sourcing:
 - **Textures and reference art** are useful for any model: a new painted skin, or a look to reshape a mesh toward.
 - **With `gr2_mesh_writer.py`,** the best finds are models that can be **rigged to an existing Lionheart skeleton** (same bone names, same bind pose). Such a model reuses that creature's shipped animations, so no animation writer is needed. That is far less work than new animation, so treat "can it wear a vanilla skeleton?" as the main technical question for any model.
-- A model that only works with its own skeleton and animations needs the two writers that don't exist yet (skeleton and animation). It's the last kind to pursue.
+- **A model built on different proportions** can still reuse a shipped skeleton's clips: `reproportion.py` makes the shipped creature match it first.
+- A model that only works with its own bone set and its own animations needs an animation writer, which doesn't exist yet. It's the last kind to pursue.
 
 ## Technical budget
 

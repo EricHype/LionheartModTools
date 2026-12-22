@@ -172,6 +172,33 @@ shipped file except for one sound setting. The sprite still shows the template; 
 it is unknown, and nothing looked wrong in game. `model_manifest.py show <path>` prints
 what a manifest holds.
 
+## Recipe D — a shipped creature with new proportions
+
+Proven in game 2026-12-22: Longbear, the Bear Cub with lower legs x1.8 behind and x1.5
+in front, stood taller on long legs with its paws on the floor and walked cleanly.
+
+    python reproportion.py "Characters/Monsters/Animals/Bear Cub" "Characters/Monsters/Animals/Longbear" \
+        --scale "Bip01 ? Calf=1.8" --scale "Bip01 ? Foot=1.8" \
+        --scale "Bip01 ? Forearm=1.5" --scale "Bip01 ? Hand=1.5" --mod mods/longbear
+
+One command writes a new model, copies of every clip and a manifest into the mod, under
+`Models3D/Reproportioned/<name>`; the shipped creature is untouched. Then point a
+Character Template's `Model=` at the new path. `--bones` lists a skeleton with lengths.
+
+- **A factor scales a bone's length**: its local translation, the segment from its
+  parent. `Bip01 L Calf=1.8` lengthens the thigh-to-calf segment. Rotations and
+  thickness don't change, so a bigger head needs its vertices moved instead.
+- **Every clip changes too.** Almost every bone carries a position track in every clip,
+  mostly a constant equal to its length, and that track wins over the skeleton the moment
+  a clip plays. The tool scales the same tracks by the same factors.
+- **The ground is levelled in the idle pose**, by raising the root until the lowest
+  point at the idle's first frame matches the original. Balance a quadruped's legs
+  yourself: equal factors add more length to the longer pair. The bear needed 1.8 behind
+  for 1.5 in front. `reproportion.posed_min_z` measures any clip.
+- Root bones can't be scaled: a clip stores a root as a world placement, not a length.
+- Longer legs take longer strides while the creature moves at the same speed, so expect
+  some foot sliding at large factors.
+
 ## Testing gotchas (shared with any new-entity mod work)
 
 - New entities placed in a `.zax` don't appear on saves that have already visited that

@@ -212,6 +212,16 @@ whole creature up broke skinning in-game (see `docs/gltf-roundtrip.md`) — anim
 playback overrides bind-pose bone transforms with unscaled `PositionCurve` data every
 frame, which is what made that approach fail chaotically rather than just imprecisely.
 
+**A clip's root track is a world placement, not a local offset** (found 2026-12-22 by
+posing the bear). The skeleton stores the root (`Bip01`) at a zero translation under
+the model's `InitialPlacement`, which carries the height (89.75 on the bear) and the
+axis rotation. A clip's `Bip01` track instead holds the whole placement (the bear idles
+at height 79.3 with the same rotation), under the TrackGroup's own `InitialPlacement`,
+which is identity. So pose a clip by hanging the root off the TrackGroup's placement,
+and shift a root in a clip straight up in world space, not in the model's rotated
+frame. `reproportion.posed_min_z` does the former; getting it wrong put every paw of
+the vanilla bear 50 to 117 units in the air.
+
 ## Validation
 
 `scripts/validate_gr2.py` batch-loads every `.gr2` file under a directory tree and reports

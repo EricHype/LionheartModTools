@@ -189,7 +189,10 @@ always just a convenient test case, not the point.
 - **Non-uniform skeleton edits** (reposing/reshaping individual bones, not just a single
   global scale factor) still hit the same animation-curve-override problem attempt 4
   found — `Render Scaling` only helps for a single uniform whole-model factor, not
-  per-bone changes. Not yet attempted; would need the `Curve2` patching path.
+  per-bone changes. **Now solved for bone lengths (2026-12-22): `reproportion.py`**
+  changes the skeleton, mesh and every clip's position curves together, as a new
+  creature with its own manifest. Proven in game (Longbear). Rotations and bone
+  thickness are still out of reach.
 - **Same topology only.** Adding/removing vertices or triangles isn't supported — the
   patcher errors out if vertex count changes. Real retopology support needs a general
   sector/fixup-table rebuild, not just byte patching.
