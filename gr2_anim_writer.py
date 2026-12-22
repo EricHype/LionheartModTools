@@ -133,17 +133,18 @@ def _constant(values, eps=1e-6) -> bool:
 # writing
 # ---------------------------------------------------------------------------
 
-def set_curve(doc: Gr2Doc, curve_el, times: list[float] | None, values: list[list[float]] | None) -> str:
-    """Replace one curve2 in place: None/empty -> an empty curve; constant -> degree 0, one knot; else degree 1."""
-    s, base = curve_el.data_sector_id, curve_el.offset
-    knots_el, ctl_el = field(curve_el.value, "Knots"), field(curve_el.value, "Controls")
-    home = next((p.dst_sector for p in (doc.ptrs[s].get(knots_el.offset + 4), doc.ptrs[s].get(ctl_el.offset + 4))
-                 if p), s)
+TRACK_SIZE = 64                         # Name ptr, then three inline curve2s
+CURVES = (("PositionCurve", 4), ("OrientationCurve", 24), ("ScaleShearCurve", 44))
+
+
+def set_curve(doc: Gr2Doc, s: int, base: int, times: list[float] | None, values: list[list[float]] | None) -> str:
+    """Replace the curve2 at sector s, offset base (Degree, then Knots and Controls as [count][ptr] at +4 and +12):
+    None/empty -> an empty curve; constant -> degree 0, one knot; else degree 1. Arrays go in the same sector."""
     if not times:
         doc.set_u32(s, base, 0)
-        for el in (knots_el, ctl_el):
-            doc.set_u32(s, el.offset, 0)
-            doc.unpoint(s, el.offset + 4)
+        for off in (base + 4, base + 12):
+            doc.set_u32(s, off, 0)
+            doc.unpoint(s, off + 4)
         return "empty"
     if _constant(values):
         degree, times, values = 0, [0.0], [values[0]]
@@ -151,13 +152,37 @@ def set_curve(doc: Gr2Doc, curve_el, times: list[float] | None, values: list[lis
         degree = 1
     flat_c = [x for v in values for x in v]
     doc.set_u32(s, base, degree)
-    for el, arr in ((knots_el, times), (ctl_el, flat_c)):
-        doc.set_u32(s, el.offset, len(arr))
-        doc.point(s, el.offset + 4, home, doc.append(home, struct.pack(E + "%df" % len(arr), *arr), align=4))
+    for off, arr in ((base + 4, times), (base + 12, flat_c)):
+        doc.set_u32(s, off, len(arr))
+        doc.point(s, off + 4, s, doc.append(s, struct.pack(E + "%df" % len(arr), *arr), align=4))
     return "constant" if degree == 0 else f"{len(times)} keys"
 
 
-def write_clip(template: bytes, gltf: dict, bin_data: bytes, animation: str | None = None) -> tuple[bytes, dict]:
+def add_string(doc: Gr2Doc, sector: int, src: int, text: str) -> None:
+    """Point the string pointer at (sector, src) at a new zero-terminated copy of text in the same sector."""
+    doc.point(sector, src, sector, doc.append(sector, text.encode("latin-1") + b"\0", align=1))
+
+
+def new_tracks(doc: Gr2Doc, tracks_el, bones: list[str]) -> list[tuple[str, int, int]]:
+    """Replace a TransformTracks array with one empty track per bone, in the same sector as the old array.
+    The engine binds tracks to bones by name (shipped clips list them out of skeleton order), so order is free."""
+    s = tracks_el.data_sector_id
+    old = doc.ptrs[s].get(tracks_el.offset + 4)
+    home = old.dst_sector if old else s
+    at = doc.append(home, bytes(TRACK_SIZE * len(bones)), align=4)
+    doc.set_u32(s, tracks_el.offset, len(bones))
+    doc.point(s, tracks_el.offset + 4, home, at)
+    out = []
+    for i, b in enumerate(bones):
+        add_string(doc, home, at + i * TRACK_SIZE, b)
+        out.append((b, home, at + i * TRACK_SIZE))
+    return out
+
+
+def write_clip(template: bytes, gltf: dict, bin_data: bytes, animation: str | None = None,
+               bones: list[str] | None = None) -> tuple[bytes, dict]:
+    """bones: write one track per bone named here (a new skeleton, see gr2_rig_writer.py) instead of the template's
+    own track list. None keeps the template's tracks."""
     doc = Gr2Doc(template)
     name, duration, chans, nodes = gltf_channels(gltf, bin_data, animation)
     if duration <= 0:
@@ -171,7 +196,14 @@ def write_clip(template: bytes, gltf: dict, bin_data: bytes, animation: str | No
     dur_el = field(an, "Duration")
     struct.pack_into(E + "f", doc.data[dur_el.data_sector_id], dur_el.offset, duration)
     tg = field(an, "TrackGroups").value[0]
-    tracks = _group_repeated_records(field(tg, "TransformTracks").value, ["Name"])
+    tracks_el = field(tg, "TransformTracks")
+    if bones is not None:
+        if "Bip01" not in bones:
+            raise ValueError("a clip needs a Bip01 track: the engine reads it for movement")
+        slots = new_tracks(doc, tracks_el, bones)
+    else:
+        slots = [(field(t, "Name").value, field(t, "Name").data_sector_id, field(t, "Name").offset)
+                 for t in _group_repeated_records(tracks_el.value, ["Name"])]
     # Every moving curve must cover the whole clip: a clip whose root and head curves stopped at 3 s of 4 crashed the
     # game when it played (2026-12-22), while the same file with full-length curves did not. So a channel that starts
     # late or stops early gets its first or last value held at 0 and at the clip's end.
@@ -183,8 +215,7 @@ def write_clip(template: bytes, gltf: dict, bin_data: bytes, animation: str | No
                 if times[-1] < duration:
                     times, values = times + [duration], values + [values[-1]]
                 paths[path] = (times, values)
-    for t in tracks:
-        bone = field(t, "Name").value
+    for bone, s, rec in slots:
         ch = chans.get(bone, {})
         if bone not in chans:
             if bone not in nodes:
@@ -192,20 +223,19 @@ def write_clip(template: bytes, gltf: dict, bin_data: bytes, animation: str | No
             report["from_rest"].append(bone)
         used.add(bone)
         rest = _rest(nodes[bone]) if bone in nodes else {}
-        for curve_name, path in (("PositionCurve", "translation"), ("OrientationCurve", "rotation")):
+        for (curve_name, off), path in zip(CURVES, ("translation", "rotation")):
             times, values = ch.get(path, ([0.0], rest.get(path)))
             if values is None:
                 raise ValueError(f"{bone}: no {path} channel and no rest value")
             if path == "rotation":
                 values = _hemisphere([[x / math.sqrt(sum(y * y for y in q)) for x in q] for q in values])
-            kind = set_curve(doc, field(t, curve_name), times, values)
+            kind = set_curve(doc, s, rec + off, times, values)
             report["moving"] += kind.endswith("keys")
         if "scale" in ch and not all(_constant([v, [1.0, 1.0, 1.0]]) for v in ch["scale"][1]):
             times, values = ch["scale"]
-            set_curve(doc, field(t, "ScaleShearCurve"), times,
-                      [[v[0], 0.0, 0.0, 0.0, v[1], 0.0, 0.0, 0.0, v[2]] for v in values])
+            set_curve(doc, s, rec + 44, times, [[v[0], 0.0, 0.0, 0.0, v[1], 0.0, 0.0, 0.0, v[2]] for v in values])
         else:
-            set_curve(doc, field(t, "ScaleShearCurve"), None, None)
+            set_curve(doc, s, rec + 44, None, None)
         report["tracks"] += 1
     report["unused"] = sorted(n for n in chans if n not in used)
     return doc.to_bytes(), report

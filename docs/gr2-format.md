@@ -249,6 +249,32 @@ still **1968/1968**, confirming no regression. Notably slower this time — abou
 minutes instead of near-instant — since animation curve data is now genuinely parsed
 field-by-field instead of skipped; this is expected, not a performance bug.
 
+## Skeletons (measured 2026-12-22, all 260 shipped character models)
+
+`Skeleton { Name, Bones[] }`, one per file. A bone record is 156 bytes:
+
+| Offset | Field | |
+|---|---|---|
+| 0 | Name | string pointer |
+| 4 | ParentIndex | i32, -1 for the root |
+| 8 | Transform | flags u32, position 3f, orientation 4f (xyzw), scale-shear 9f: 68 bytes |
+| 76 | InverseWorldTransform | 16f, column-major |
+| 140 | LightInfo, CameraInfo | null pointers in every shipped bone |
+| 148 | ExtendedData | null (type, object) pair in every shipped bone |
+
+- Transform flags: 1 = has position, 2 = has orientation, 4 = has scale-shear. The bear's root has flags 0 and an
+  identity transform; its world placement is the model's InitialPlacement (height 89.75, a quarter turn).
+- InverseWorldTransform is the inverse of InitialPlacement times the chain of locals down to the bone.
+- Parents precede children in all 260. All 220 animated skeletons have `Bip01` as their first bone and only root; the
+  other 40 are one-bone rigid parts (helmets, heads, the Terror's variants).
+- Clip tracks bind to bones **by name**: shipped clips list their tracks out of skeleton order. A track is 64 bytes,
+  a Name pointer then Position, Orientation and ScaleShear curve2s at +4, +24 and +44.
+- Names the engine needs: `Bip01` (Lionheart.exe reads its track for movement: "Granny wrapper could not find the
+  transformation track it was looking for (usually 'Bip01')"). `Bip01 HeadNub` is also in the exe, but 160 of 260
+  models lack it. Every other bone name comes from data: `Parents Bone Launch Location` in cans and skills (`Bip01 R
+  Hand` 65 files, L Hand 16, Head 13, R Foot 6, HeadNub 3, `Weapon Attach Dummy`, L Finger1), `Track Parents Bone`,
+  and the player and Conquistador Guard manifests' attachments (`Bip01 Head`, `Weapon Attach Dummy`, `Bip01 R Hand`).
+
 ## Not yet done
 
 - No writer/encoder exists yet for the *container* — this is read-only in the sense that
@@ -272,7 +298,7 @@ field-by-field instead of skipped; this is expected, not a performance bug.
   helmets, the Terror's head variations: 46 meshes) use a 32-byte vertex with no weights
   (Position 3f, Normal 3f, TextureCoordinates0 2f) and bind exactly one bone; their OBB is
   the box around the vertices *and the bone's origin*, in bone space, which matched all 46
-  to 0.00002. Still missing: new skeletons. (Manifests: `model_manifest.py`. Animation
+  to 0.00002. New skeletons: `gr2_rig_writer.py` (see below). (Manifests: `model_manifest.py`. Animation
   clips: `gr2_anim_writer.py`, which keeps the template clip's track list and appends new
   `Knots`/`Controls` arrays per curve, repointed like the mesh arrays. Inline curve2 at
   offset `c`: `Degree` at `c`, `Knots` count and pointer at `c+4`/`c+8`, `Controls` at

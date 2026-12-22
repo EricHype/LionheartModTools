@@ -35,7 +35,7 @@ Character Template's `Model=` field actually resolves to real `.gr2` files.
 **Not yet supported (real gaps, not attempted):**
 - ~~**Editing an animation clip and patching it back.**~~ **Now supported (2026-12-22):**
   `gr2_anim_writer.py` writes a glTF animation onto a shipped clip of the same skeleton.
-  See Recipe E.
+  See Recipe E. A new skeleton: `gr2_rig_writer.py`, Recipe F.
 - ~~**Authoring a brand-new `.mdl16` manifest**~~ **Now supported (2026-12-22):**
   `model_manifest.py clone` makes a new manifest from a shipped one, so a new model
   coexists beside the original under its own `Characters/...` path. See Recipe C.
@@ -228,6 +228,26 @@ sidecar under a new folder, and point a cloned manifest at it with
   a degree of the original (`tests/test_gr2_anim_writer.py`).
 - Clip names matter: weapons, skills and creatures ask for clips by sequence name. See
   `character-art-guide.md`. Playback rate lives in the `.ANIMATION.TXT` (15 fps).
+
+## Recipe F — a creature with its own skeleton
+
+Proven in game 2026-12-22: Tailbear, the Bear Cub with three new tail bones and a tail mesh, stood wagging its tail
+and walked with it streaming behind.
+
+    python gr2_rig_writer.py build "Characters/Monsters/Animals/Bear Cub" "Characters/Monsters/Animals/Tailbear" \
+        tailbear.glb --mod mods/tailbear
+
+The glTF holds the armature, the skinned mesh and one animation per clip the template creature has, named the same
+(`Idle`, `Walk`, `Attack`, `Death` for the bear; `model_manifest.py show` lists them). One command writes the model,
+every clip with its sidecar, and a manifest under `Models3D/Rigged/<name>`. `--map Attack=Swipe` takes a clip from a
+differently named animation. The template creature supplies only the file layout, material, texture and sidecars.
+
+- **The root bone must be `Bip01`.** The engine reads that track for movement. One root only.
+- **Keep the launch bones the creature's scripts name.** A ranged or casting creature's can names a bone, usually
+  `Bip01 R Hand`; the game reports a bone it can't find. Keep the name, or edit the can.
+- **The bind pose is the skin's**, from the inverse bind matrices the mesh was skinned against, as Blender exports.
+- **Every template clip must be supplied.** A creature missing its Death clip would break, so the tool refuses.
+- A shipped bear exported and written back keeps all 31 bones, parents and flags, positions within 0.00002.
 
 ## Testing gotchas (shared with any new-entity mod work)
 

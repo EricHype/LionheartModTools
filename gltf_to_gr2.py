@@ -67,8 +67,15 @@ def read_accessor(gltf_json: dict, bin_data: bytes, idx: int) -> list:
     acc = gltf_json["accessors"][idx]
     bv = gltf_json["bufferViews"][acc["bufferView"]]
     n = _TYPE_N[acc["type"]]
-    fmt = "<%d%s" % (acc["count"] * n, _COMP_FMT[acc["componentType"]])
-    flat_vals = struct.unpack_from(fmt, bin_data, bv["byteOffset"])
+    start = bv.get("byteOffset", 0) + acc.get("byteOffset", 0)   # both default to 0 in the glTF spec
+    comp = _COMP_FMT[acc["componentType"]]
+    stride = bv.get("byteStride", 0)
+    size = struct.calcsize("<%d%s" % (n, comp))
+    if stride and stride != size:                                  # interleaved: one element per stride
+        flat_vals = tuple(x for i in range(acc["count"])
+                          for x in struct.unpack_from("<%d%s" % (n, comp), bin_data, start + i * stride))
+    else:
+        flat_vals = struct.unpack_from("<%d%s" % (acc["count"] * n, comp), bin_data, start)
     if n == 1:
         return list(flat_vals)
     return [tuple(flat_vals[i * n:(i + 1) * n]) for i in range(acc["count"])]
