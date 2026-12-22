@@ -8,16 +8,16 @@ Read **"What the pipeline can import today"** first. It decides what kind of art
 
 | Kind of change | Status |
 |---|---|
-| Retexture an existing model | **Works.** A new texture can be written raw (`Encoding=1`); no BinkTC0 encoder is needed. |
+| Retexture an existing model | **Works** (`gr2_texture_writer.py`): a PNG of any power-of-two size, with or without alpha, encoded by the game's own codec. Proven in game at 512×512. |
 | Reshape an existing model, same vertex, triangle and bone counts | **Works** (`gr2_to_gltf.py` → Blender → `gltf_to_gr2.py`). |
 | A new mesh with its own topology, on a shipped model's skeleton | **Works** (`gr2_mesh_writer.py`, 2026-12-22): any vertex and triangle count, for 256 of the 260 character models, player heads and helmets included (rigid, one bone). Not yet the 4 models with adjacency tables. |
-| A new model under its own name, beside the original | **Not yet.** No `.mdl16` manifest writer. Some creatures ship spare variant paths you can reuse (`docs/adding-a-new-character.md`, Recipe B1). |
+| A new model under its own name, beside the original | **Works** (`model_manifest.py`, 2026-12-22): a new manifest cloned from a shipped creature's, naming the new mesh and reusing that creature's animations. Proven in game (`docs/adding-a-new-character.md`, Recipe C). |
 | New or edited animation clips | **Not yet.** Clips can be read and exported, not written. |
 
 What this means for sourcing:
-- **Today,** the useful finds are **textures and reference art**: a new painted skin for an existing model, or a look to reshape an existing mesh toward.
+- **Textures and reference art** are useful for any model: a new painted skin, or a look to reshape a mesh toward.
 - **With `gr2_mesh_writer.py`,** the best finds are models that can be **rigged to an existing Lionheart skeleton** (same bone names, same bind pose). Such a model reuses that creature's shipped animations, so no animation writer is needed. That is far less work than new animation, so treat "can it wear a vanilla skeleton?" as the main technical question for any model.
-- A model that only works with its own new animations needs all three missing writers. It's the last kind to pursue.
+- A model that only works with its own skeleton and animations needs the two writers that don't exist yet (skeleton and animation). It's the last kind to pursue.
 
 ## Technical budget
 

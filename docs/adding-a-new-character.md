@@ -36,10 +36,9 @@ Character Template's `Model=` field actually resolves to real `.gr2` files.
 - **Editing an animation clip and patching it back.** `gltf_to_gr2.py` only patches
   `MODEL.GR2` (mesh + bind-pose skeleton) today. Animation curves are exported (read)
   via `gr2_to_gltf.py` but there's no writer for `.ANIMATION.GR2` yet.
-- **Authoring a brand-new `.mdl16` manifest** so a genuinely new, distinct model
-  coexists alongside the original under its own `Characters/...` path (see below) — the
-  binary format has been read and partially understood from real examples, but no
-  encoder exists and round-tripping it hasn't been attempted.
+- ~~**Authoring a brand-new `.mdl16` manifest**~~ **Now supported (2026-12-22):**
+  `model_manifest.py clone` makes a new manifest from a shipped one, so a new model
+  coexists beside the original under its own `Characters/...` path. See Recipe C.
 - ~~**New mesh topology**~~ **Now supported (2026-12-22):** `gr2_mesh_writer.py
   <template.MODEL.GR2> <mesh.glb> <out.MODEL.GR2>` writes a mesh with any vertex and
   triangle count onto a shipped model's skeleton. It appends new vertex, index, group and
@@ -49,10 +48,10 @@ Character Template's `Model=` field actually resolves to real `.gr2` files.
   models, including the rigid, unweighted parts (player heads and helmets, also proven in
   game): a rigid part follows its one bone, so a mesh weighted to any other is refused.
   The 4 models with adjacency tables are refused. `tests/test_gr2_mesh_writer.py`.
-- **Encoding a new texture as BinkTC0** — decoding only (`binktc0_decode.py`). Not a
-  real blocker: `Texture.Encoding=1` (raw, uncompressed) is a legitimate alternative
-  this format already supports for writing new content, and the existing extractor
-  reads it back fine.
+- ~~**Encoding a new texture as BinkTC0**~~ **Now supported:** `gr2_texture_writer.py
+  <model.gr2> <skin.png> <out.gr2>` encodes through the game's own `granny2.dll` (BinkTC0,
+  like all 923 shipped textures), any power-of-two size, alpha included. No shipped
+  texture is raw (`Encoding=1`), so that path is untested in the engine; don't use it.
 
 ## How `Model=` actually resolves to `.gr2` files
 
@@ -140,13 +139,38 @@ table above):
    sidecar's `Render Scaling` field (see `docs/gltf-roundtrip.md`) over patching the
    `.gr2` at all — simpler, and doesn't interact with the animation-curve-override
    problem that whole-model `.gr2` scaling hit.
-5. For a new texture: either keep the original `Encoding=3` texture untouched (if not
-   changing appearance), or replace it with a new `Encoding=1` (raw) texture — write
-   `Width`/`Height`/`Layout.BytesPerPixel` and raw pixel bytes directly (no encoder
-   needed, this path is natively supported by the format).
+5. For a new texture: `python gr2_texture_writer.py <model.gr2> <skin.png> <out.gr2>`.
+   It needs the 32-bit Python that `binktc0_encode.py` names, and finds it itself.
 6. Package as a mod (`files/` mirroring the `Resources/` path of whatever you patched)
    and install/build: `python modmanager.py install <mod-dir> <game-dir>` then
    `python modmanager.py build <game-dir>`.
+
+## Recipe C — a new creature model beside the original
+
+Proven in game 2026-12-22 (a blue, subdivided bear under its own name, with the stock
+Bear Cub left vanilla). Nothing shipped is replaced, so ordinary bears are untouched.
+
+1. **Mesh.** Rig the new mesh to the template creature's skeleton, export glTF, and write
+   it over a copy of that creature's model: `python gr2_mesh_writer.py <template>.MODEL.GR2
+   new.glb Bear.MODEL.GR2`. Put it in its own folder, e.g.
+   `files/Resources/Models3D/Enemies/Animals/BlueBear/Bear.MODEL.GR2`, with a copy of the
+   template's `Bear.MODEL.TXT` sidecar beside it.
+2. **Skin.** `python gr2_texture_writer.py Bear.MODEL.GR2 skin.png Bear.MODEL.GR2`.
+3. **Manifest.** `python model_manifest.py clone "Characters/Monsters/Animals/Bear Cub"
+   "Characters/Monsters/Animals/BlueBear" --model "Models3D/Enemies/Animals/BlueBear/Bear"
+   -o "files/Cache/Models/Characters/Monsters/Animals/BlueBear.mdl16"`. The animations stay
+   the template's (`--anim-dir` points them at copies instead), and `--footprint-scale`
+   resizes the creature's outline on the ground if the new model is bigger or smaller.
+4. **Use it.** Point a Character Template's `Model=` at `Characters/Monsters/Animals/BlueBear`.
+
+What a manifest is, so its limits make sense: the whole serialized entity (8 to 9 KB),
+not a path list. It holds the mesh path, the animation paths, the sounds, a 9-point
+footprint, its own path (`Models/Characters/.../-BlueBear`) and a pre-rendered sprite of
+the template. Every string is length-prefixed and no size field spans them: rebuilding
+`Wererat boss` from `Wererat` by swapping strings and the footprint reproduces the
+shipped file except for one sound setting. The sprite still shows the template; what reads
+it is unknown, and nothing looked wrong in game. `model_manifest.py show <path>` prints
+what a manifest holds.
 
 ## Testing gotchas (shared with any new-entity mod work)
 
