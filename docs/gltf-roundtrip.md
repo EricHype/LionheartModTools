@@ -186,6 +186,12 @@ always just a convenient test case, not the point.
 
 ## Known limitations (real, not yet addressed)
 
+- ~~**Animation export misread curves.**~~ **Fixed 2026-12-22.** `gr2_to_gltf.py` wrote
+  degree-2 B-spline control points as if they were key values, and mapped degree 0 to
+  glTF `STEP` one span early. It now samples every curve the way the engine does
+  (`sample_curve`, measured against granny2.dll) at 60 frames per second, as `LINEAR`.
+  Clips written back with `gr2_anim_writer.py` match the original to 0.1 units.
+
 - **Non-uniform skeleton edits** (reposing/reshaping individual bones, not just a single
   global scale factor) still hit the same animation-curve-override problem attempt 4
   found — `Render Scaling` only helps for a single uniform whole-model factor, not

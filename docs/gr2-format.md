@@ -193,9 +193,18 @@ field meanings aren't public):
   `dimension = len(Controls) / len(Knots)` (3 for `PositionCurve`/`ScaleShearCurve`, 4
   for `OrientationCurve` — a quaternion). Not stored as an explicit field; has to be
   derived from the two array lengths.
-- `Degree`: interpolation degree between keyframes (0 seen most often in real data —
-  step/near-constant; higher values presumably mean smoother interpolation, not
-  confirmed in depth).
+- `Degree`: the degree of a B-spline. **Measured against granny2.dll's own
+  `GrannySampleBSpline` (2026-12-22):** the value at `t` comes from the span
+  `(Knots[k-1], Knots[k]]` that holds `t`, as a de Boor evaluation of the curve's degree
+  over `Controls[k-Degree .. k]`; `gr2_to_gltf.sample_curve` matches the DLL to 4e-5 for
+  degrees 0 to 3 on uneven knots. So controls are **not** key values for degree 2 (the
+  curve doesn't pass through them), degree 0 holds `Controls[k]` across the span, and
+  degree 1 is linear interpolation through `(Knots[i], Controls[i])`. Shipped clips use
+  degree 2 with knots every 1/12 s for moving orientation and position curves, and degree
+  0 with one knot for constants (survey of 1,634 clips: 37,137 degree-2 orientation
+  curves, 14,744 degree-0, 14,099 empty; 4 degree-1 scale curves). How the engine pads the
+  first span of a degree-2 curve is not measured. Shipped orientation controls are up to
+  4% off unit length; the samplers normalize.
 - **An empty curve (`len(Knots) == 0`) means "not animated on this track"** — the bind
   pose value from the model file's own `Skeleton.Bones[].Transform` is used unchanged
   for the whole clip. This matters a lot for editing: most `ScaleShearCurve`s on a
@@ -263,7 +272,8 @@ field-by-field instead of skipped; this is expected, not a performance bug.
   helmets, the Terror's head variations: 46 meshes) use a 32-byte vertex with no weights
   (Position 3f, Normal 3f, TextureCoordinates0 2f) and bind exactly one bone; their OBB is
   the box around the vertices *and the bone's origin*, in bone space, which matched all 46
-  to 0.00002. Still missing: new skeletons, new
-  `.mdl16` manifests, and animation writing.
-- `Curve2`'s `Degree` field's precise interpolation semantics beyond "0 = near-constant"
-  aren't confirmed in depth (not yet needed for anything attempted so far).
+  to 0.00002. Still missing: new skeletons. (Manifests: `model_manifest.py`. Animation
+  clips: `gr2_anim_writer.py`, which keeps the template clip's track list and appends new
+  `Knots`/`Controls` arrays per curve, repointed like the mesh arrays. Inline curve2 at
+  offset `c`: `Degree` at `c`, `Knots` count and pointer at `c+4`/`c+8`, `Controls` at
+  `c+12`/`c+16`.)

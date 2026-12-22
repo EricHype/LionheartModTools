@@ -13,13 +13,13 @@ Read **"What the pipeline can import today"** first. It decides what kind of art
 | A new mesh with its own topology, on a shipped model's skeleton | **Works** (`gr2_mesh_writer.py`, 2026-12-22): any vertex and triangle count, for 256 of the 260 character models, player heads and helmets included (rigid, one bone). Not yet the 4 models with adjacency tables. |
 | A new model under its own name, beside the original | **Works** (`model_manifest.py`, 2026-12-22): a new manifest cloned from a shipped creature's, naming the new mesh and reusing that creature's animations. Proven in game (`docs/adding-a-new-character.md`, Recipe C). |
 | Different proportions on a shipped skeleton (longer legs, shorter arms) | **Works** (`reproportion.py`, 2026-12-22): skeleton, mesh and clips changed together, as a new creature. Proven in game. |
-| New or edited animation clips | **Not yet.** Clips can be read and exported, and their position curves rescaled, but not authored. |
+| New or edited animation clips | **Works** (`gr2_anim_writer.py`, 2026-12-22): a glTF animation written onto a shipped clip of the same skeleton, in game. Bone names must match a shipped skeleton; a new skeleton is not supported. |
 
 What this means for sourcing:
 - **Textures and reference art** are useful for any model: a new painted skin, or a look to reshape a mesh toward.
 - **With `gr2_mesh_writer.py`,** the best finds are models that can be **rigged to an existing Lionheart skeleton** (same bone names, same bind pose). Such a model reuses that creature's shipped animations, so no animation writer is needed. That is far less work than new animation, so treat "can it wear a vanilla skeleton?" as the main technical question for any model.
 - **A model built on different proportions** can still reuse a shipped skeleton's clips: `reproportion.py` makes the shipped creature match it first.
-- A model that only works with its own bone set and its own animations needs an animation writer, which doesn't exist yet. It's the last kind to pursue.
+- New or edited motion on a shipped skeleton works (`gr2_anim_writer.py`). A model that only works with its own bone set needs a new skeleton, which no tool writes yet. It's the last kind to pursue.
 
 ## Technical budget
 

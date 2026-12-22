@@ -33,9 +33,9 @@ Character Template's `Model=` field actually resolves to real `.gr2` files.
   `Model=` actually resolves" below for the two directory layouts this handles).
 
 **Not yet supported (real gaps, not attempted):**
-- **Editing an animation clip and patching it back.** `gltf_to_gr2.py` only patches
-  `MODEL.GR2` (mesh + bind-pose skeleton) today. Animation curves are exported (read)
-  via `gr2_to_gltf.py` but there's no writer for `.ANIMATION.GR2` yet.
+- ~~**Editing an animation clip and patching it back.**~~ **Now supported (2026-12-22):**
+  `gr2_anim_writer.py` writes a glTF animation onto a shipped clip of the same skeleton.
+  See Recipe E.
 - ~~**Authoring a brand-new `.mdl16` manifest**~~ **Now supported (2026-12-22):**
   `model_manifest.py clone` makes a new manifest from a shipped one, so a new model
   coexists beside the original under its own `Characters/...` path. See Recipe C.
@@ -198,6 +198,36 @@ Character Template's `Model=` at the new path. `--bones` lists a skeleton with l
 - Root bones can't be scaled: a clip stores a root as a world placement, not a length.
 - Longer legs take longer strides while the creature moves at the same speed, so expect
   some foot sliding at large factors.
+
+## Recipe E — a new or edited animation clip
+
+Proven in game 2026-12-22: Spinbear, the Bear Cub under its own manifest with a new Idle
+written in glTF (lifted, turning a full circle, head nodding), turned in place in game.
+
+    python gr2_to_gltf.py Bear.MODEL.GR2 bear.glb Idle.ANIMATION.GR2     # to Blender
+    # edit the action in Blender, export glTF with "Always Sample Animations"
+    python gr2_anim_writer.py Idle.ANIMATION.GR2 bear_edited.glb out/Idle.ANIMATION.GR2
+
+The shipped clip is the template: it supplies the file and the track list, and the glTF
+supplies every curve and the duration. Ship the new clip beside its `.ANIMATION.TXT`
+sidecar under a new folder, and point a cloned manifest at it with
+`model_manifest.py clone ... --anim-dir`, so the shipped creature keeps its own clip.
+
+- **Node names must be the bone names**, as `gr2_to_gltf.py` exports them. A bone with
+  no channels holds its glTF rest pose for the whole clip.
+- **The root is a world placement.** Its channels are copied as they are, which is how
+  `gr2_to_gltf.py` exports them. The bear's root idles 79 units up; move it and the
+  creature floats or sinks.
+- **Keys are written exactly**, as linear curves, so sample densely: Blender's sampled
+  export does. Cubic-spline channels are refused; step channels are converted.
+- **Every moving curve spans the whole clip.** A clip whose curves stopped short of its
+  duration crashed the game, so the writer extends a short channel with its end value.
+- Keys that go backwards, non-finite values, non-unit quaternions and multi-buffer
+  `.gltf` files are refused. Re-export as one `.glb` if needed.
+- A shipped clip played through an export and back stays within 0.1 units and about half
+  a degree of the original (`tests/test_gr2_anim_writer.py`).
+- Clip names matter: weapons, skills and creatures ask for clips by sequence name. See
+  `character-art-guide.md`. Playback rate lives in the `.ANIMATION.TXT` (15 fps).
 
 ## Testing gotchas (shared with any new-entity mod work)
 

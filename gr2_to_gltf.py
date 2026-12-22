@@ -469,6 +469,47 @@ def export_mesh(builder: GltfBuilder, mesh_elem: list[gf.Element], bone_name_to_
 # emitted for it (glTF nodes already carry the bind-pose matrix as their default).
 # ---------------------------------------------------------------------------
 
+SAMPLE_FPS = 60.0
+
+
+def sample_curve(degree: int, knots: list[float], controls: list[float], dim: int, t: float) -> list[float]:
+    """Value of a Granny curve at t: the span (knots[k-1], knots[k]] holding t, a B-spline of the curve's degree over
+    controls[k-degree .. k] (de Boor). Matches granny2.dll's GrannySampleBSpline to 4e-5 on uneven knots, degrees 0
+    to 3, 3-wide controls (measured 2026-12-22). Outside the knots the end value holds. Near the ends, where a span
+    would need knots or controls before the first, the first ones are repeated: how the engine pads there is not
+    measured, so the first and last span of a degree-2 curve are approximate."""
+    n = len(knots)
+    if n == 0:
+        return []
+    ctl = [controls[i * dim:(i + 1) * dim] for i in range(n)]
+
+    def unit(v):                                             # orientation: Granny's 4n samplers normalize
+        if dim != 4:
+            return list(v)
+        ln = math.sqrt(sum(x * x for x in v)) or 1.0
+        return [x / ln for x in v]
+    if n == 1 or t <= knots[0]:
+        return unit(ctl[0])
+    if t >= knots[-1]:
+        return unit(ctl[-1])
+    k = next(i for i in range(1, n) if knots[i] >= t)
+    if degree == 0:
+        return unit(ctl[k])
+    kn = lambda i: knots[min(max(i, 0), n - 1)]            # noqa: E731
+    cp = lambda i: ctl[min(max(i, 0), n - 1)]               # noqa: E731
+    out = []
+    for c in range(dim):
+        d = [cp(k - degree + j)[c] for j in range(degree + 1)]
+        for r in range(1, degree + 1):
+            for j in range(degree, r - 1, -1):
+                i = k - degree + j
+                lo, hi = kn(i - 1), kn(i + degree - r)
+                a = 0.0 if hi == lo else (t - lo) / (hi - lo)
+                d[j] = (1 - a) * d[j - 1] + a * d[j]
+        out.append(d[degree])
+    return unit(out)
+
+
 def export_animation(builder: GltfBuilder, anim_path: str, bone_name_to_joint: dict[str, int],
                       clip_name: str | None = None) -> None:
     gfile = gf.GrannyFile.load_from_file(anim_path)
@@ -478,6 +519,7 @@ def export_animation(builder: GltfBuilder, anim_path: str, bone_name_to_joint: d
 
     for anim in animations_field.value:
         name = clip_name or field(anim, "Name").value or Path(anim_path).stem
+        duration = field(anim, "Duration").value if field(anim, "Duration") is not None else 0.0
         track_groups_field = field(anim, "TrackGroups")
         if track_groups_field is None:
             continue
@@ -518,16 +560,24 @@ def export_animation(builder: GltfBuilder, anim_path: str, bone_name_to_joint: d
                         # (sampler input/output counts must match, or importers like
                         # Blender's choke) -- the node's bind-pose scale_shear stands.
                         continue
-                    values = [tuple(controls[i:i + dim]) for i in range(0, len(controls), dim)]
-
-                    time_acc = builder.add_accessor(knots, FLOAT, "SCALAR", with_minmax=True)
-                    value_acc = builder.add_accessor(values, FLOAT, "VEC4" if dim == 4 else "VEC3")
                     degree = field(curve.value, "Degree").value
+                    if len(knots) == 1:
+                        times, values = [0.0], [tuple(controls[:dim])]
+                    else:
+                        # Controls are B-spline control points, not key values (a degree-2 curve does not pass
+                        # through them), so sample the curve the way the engine does, at SAMPLE_FPS
+                        end = max(duration, knots[-1])
+                        n = max(2, int(round(end * SAMPLE_FPS)) + 1)
+                        times = [end * i / (n - 1) for i in range(n)]
+                        values = [tuple(sample_curve(degree, knots, controls, dim, t)) for t in times]
+
+                    time_acc = builder.add_accessor(times, FLOAT, "SCALAR", with_minmax=True)
+                    value_acc = builder.add_accessor(values, FLOAT, "VEC4" if dim == 4 else "VEC3")
                     sampler_idx = len(samplers)
                     samplers.append({
                         "input": time_acc,
                         "output": value_acc,
-                        "interpolation": "STEP" if degree == 0 else "LINEAR",
+                        "interpolation": "LINEAR",
                     })
                     channels.append({
                         "sampler": sampler_idx,
