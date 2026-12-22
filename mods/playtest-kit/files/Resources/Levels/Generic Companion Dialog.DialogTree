@@ -13151,7 +13151,7 @@ Go to node ID=9100 go anywhere
 
 ------------------------------------------------------------
 Node ID=9300 bot orders p1
-Text=Bot orders. (set-up steps the play bot asked for; each one runs and closes the menu)
+Text=Bot orders. (set-up steps the play bot asked for; each one runs and closes the menu) (1 of 2)
 Should Have Voiceover=0
 
 Requirement=!None
@@ -13274,6 +13274,263 @@ Ignore Party Ready Rules=1
 Warp Behavior=
 }
 }
+}
+
+Requirement=!None
+Reply Text=near the Bonecaller
+Go to node ID=
+Custom Action=CTeleportAction
+{
+Return to map=definitely soon
+New Map Name=4 Crypt/7 Doomed Plateau
+New Location=Fixt Bonecaller ground
+Who To Switch=$Instigator
+Relative Position=0
+Ignore Party Ready Rules=1
+Warp Behavior=
+}
+
+Requirement=!None
+Reply Text=near the Sergeant
+Go to node ID=
+Custom Action=CTeleportAction
+{
+Return to map=definitely soon
+New Map Name=4 Crypt/7 Doomed Plateau
+New Location=Fixt Sergeant generator
+Who To Switch=$Instigator
+Relative Position=0
+Ignore Party Ready Rules=1
+Warp Behavior=
+}
+
+Requirement=!None
+Reply Text=near the Bonewright
+Go to node ID=
+Custom Action=CTeleportAction
+{
+Return to map=definitely soon
+New Map Name=4 Crypt/7 Doomed Plateau
+New Location=Fixt Bonewright generator
+Who To Switch=$Instigator
+Relative Position=0
+Ignore Party Ready Rules=1
+Warp Behavior=
+}
+
+Requirement=!None
+Reply Text=charisma ten
+Go to node ID=
+Custom Action=CAddCharacterModifierToCharacterAction
+{
+Modifier Description=
+Modification is permanent=0
+Character to modify=$Instigator
+Modifiers=Array
+{
+Item Count=1
+Modifier=CCharacterModifierAttribute
+{
+Modification Amount=CConstant
+{
+Constant Value=3
+}
+Modification amount is a percent=0
+Allow Accumulation=0
+Character attribute to modify=Character Attributes/(CH) Charisma
+}
+}
+OPTIONAL Duration=
+Expression Context=$Instigator
+}
+
+Requirement=!None
+Reply Text=charisma low
+Go to node ID=
+Custom Action=CAddCharacterModifierToCharacterAction
+{
+Modifier Description=Charisma low
+Modification is permanent=0
+Character to modify=$Instigator
+Modifiers=Array
+{
+Item Count=1
+Modifier=CCharacterModifierAttribute
+{
+Modification Amount=CConstant
+{
+Constant Value=-6
+}
+Modification amount is a percent=0
+Allow Accumulation=1
+Character attribute to modify=Character Attributes/(CH) Charisma
+}
+}
+OPTIONAL Duration=
+Expression Context=$Instigator
+}
+
+Requirement=!None
+Reply Text=speech low
+Go to node ID=
+Custom Action=CAddCharacterModifierToCharacterAction
+{
+Modifier Description=Speech low
+Modification is permanent=0
+Character to modify=$Instigator
+Modifiers=Array
+{
+Item Count=1
+Modifier=CCharacterModifierSkill
+{
+Modification Amount=CConstant
+{
+Constant Value=-200
+}
+Modification amount is a percent=0
+Allow Accumulation=1
+Skill to modify=Skills/Thieving/Speech
+}
+}
+OPTIONAL Duration=
+Expression Context=$Instigator
+}
+
+Requirement=!None
+Reply Text=tide down one
+Go to node ID=
+Custom Action=CAddCharacterModifierToCharacterAction
+{
+Modifier Description=Crypt war tide
+Modification is permanent=1
+Character to modify=Player#1-9#
+Modifiers=Array
+{
+Item Count=1
+Modifier=CCharacterModifierDerivedAttribute
+{
+Modification Amount=CConstant
+{
+Constant Value=-1
+}
+Modification amount is a percent=0
+Allow Accumulation=1
+Derived character attribute to modify=Derived Character Attributes/Game Scripting Variables/Crypt War Tide
+}
+}
+OPTIONAL Duration=
+Expression Context=$Instigator
+}
+
+Requirement=!None
+Reply Text=pay the bonewright
+Go to node ID=
+Custom Action=CAddCharacterModifierToCharacterAction
+{
+Modifier Description=The Bonewright's share
+Modification is permanent=1
+Character to modify=Player#1-9#
+Modifiers=Array
+{
+Item Count=1
+Modifier=CCharacterModifierDerivedAttribute
+{
+Modification Amount=CConstant
+{
+Constant Value=-10
+}
+Modification amount is a percent=1
+Allow Accumulation=1
+Derived character attribute to modify=Derived Character Attributes/Mana Capacity
+}
+}
+OPTIONAL Duration=
+Expression Context=$Instigator
+}
+
+Requirement=!None
+Reply Text=More...
+Go to node ID=9300 bot orders p2
+
+Requirement=!None
+Reply Text=Back.
+Go to node ID=9000 playtest menu
+
+------------------------------------------------------------
+Node ID=9300 bot orders p2
+Text=Bot orders. (set-up steps the play bot asked for; each one runs and closes the menu) (2 of 2)
+Should Have Voiceover=0
+
+Requirement=!None
+Reply Text=slow mana regen
+Go to node ID=
+Custom Action=CAddCharacterModifierToCharacterAction
+{
+Modifier Description=Regen test
+Modification is permanent=0
+Character to modify=$Instigator
+Modifiers=Array
+{
+Item Count=1
+Modifier=CCharacterModifierDerivedAttribute
+{
+Modification Amount=CConstant
+{
+Constant Value=-50
+}
+Modification amount is a percent=1
+Allow Accumulation=1
+Derived character attribute to modify=Derived Character Attributes/Mana Replenishment Rate
+}
+}
+OPTIONAL Duration=CConstant
+{
+Constant Value=600
+}
+Expression Context=$Instigator
+}
+
+Requirement=!None
+Reply Text=slow mana regen short
+Go to node ID=
+Custom Action=CAddCharacterModifierToCharacterAction
+{
+Modifier Description=Regen short
+Modification is permanent=0
+Character to modify=$Instigator
+Modifiers=Array
+{
+Item Count=1
+Modifier=CCharacterModifierDerivedAttribute
+{
+Modification Amount=CConstant
+{
+Constant Value=-50
+}
+Modification amount is a percent=1
+Allow Accumulation=1
+Derived character attribute to modify=Derived Character Attributes/Mana Replenishment Rate
+}
+}
+OPTIONAL Duration=CConstant
+{
+Constant Value=240
+}
+Expression Context=$Instigator
+}
+
+Requirement=!None
+Reply Text=to the Gate District
+Go to node ID=
+Custom Action=CTeleportAction
+{
+Return to map=definitely soon
+New Map Name=1 Barcelona/Gate District
+New Location=Crystal Start Here
+Who To Switch=$Instigator
+Relative Position=0
+Ignore Party Ready Rules=1
+Warp Behavior=
 }
 
 Requirement=!None
