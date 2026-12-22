@@ -90,6 +90,23 @@ def encode_binktc0(width: int, height: int, rgb: bytes, dll_path: str = DLL) -> 
     """RGB8 (width*height*3) -> a BinkTC0 payload, ready to splice into a .gr2."""
     assert len(rgb) == width * height * 3, \
         "expected %d bytes of RGB, got %d" % (width * height * 3, len(rgb))
+    rgba = bytearray(width * height * 4)
+    for i in range(width * height):
+        rgba[i * 4:i * 4 + 3] = rgb[i * 3:i * 3 + 3]
+        rgba[i * 4 + 3] = 255
+    return encode_binktc0_rgba(width, height, bytes(rgba), alpha=False, dll_path=dll_path)
+
+
+# GrannyBeginBinkTexture's last argument: the SDK's granny_bink_texture_flags. Bit 0 keeps the alpha channel
+# (GrannyBinkEncodeAlpha); measured by round trip, see encode_binktc0_rgba.
+BINK_ENCODE_ALPHA = 1
+
+
+def encode_binktc0_rgba(width: int, height: int, rgba: bytes, alpha: bool = False, dll_path: str = DLL) -> bytes:
+    """RGBA8 (width*height*4) -> a BinkTC0 payload. With alpha=True the alpha channel is encoded too; the texture's
+    Layout must then say BytesPerPixel=4 (shifts 0,8,16,24), as the 37 shipped alpha textures do."""
+    assert len(rgba) == width * height * 4, \
+        "expected %d bytes of RGBA, got %d" % (width * height * 4, len(rgba))
     g = ctypes.WinDLL(dll_path)
 
     begin = getattr(g, "_GrannyBeginBinkTexture@16")
@@ -99,13 +116,10 @@ def encode_binktc0(width: int, height: int, rgb: bytes, dll_path: str = DLL) -> 
     end = getattr(g, "_GrannyEndTexture@4")
     end.restype, end.argtypes = POINTER(Texture), [c_void_p]
 
-    rgba = bytearray(width * height * 4)
-    for i in range(width * height):
-        rgba[i * 4:i * 4 + 3] = rgb[i * 3:i * 3 + 3]
-        rgba[i * 4 + 3] = 255
+    rgba = bytearray(rgba)
     buf = (c_uint8 * len(rgba)).from_buffer(rgba)
 
-    builder = begin(width, height, 1, 0)
+    builder = begin(width, height, 1, BINK_ENCODE_ALPHA if alpha else 0)
     assert builder, "GrannyBeginBinkTexture returned null"
     encode(builder, width, height, width * 4, 1, ctypes.byref(buf))
     tex = end(builder)
