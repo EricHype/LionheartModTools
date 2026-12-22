@@ -239,5 +239,17 @@ field-by-field instead of skipped; this is expected, not a performance bug.
   exploits exactly this to patch and repack real files.
 - Understanding what the actual mesh/skeleton data *means* well enough to author fully
   new content (new characters, not just edits) is a separate, substantial project.
+  **Meshes are now done (`gr2_mesh_writer.py`, 2026-12-22).** A skinned mesh is four
+  arrays: `Vertices` (type 7: type ptr, count, data ptr; 40 bytes each: Position 3f,
+  BoneWeights 4 u8 summing to 255, BoneIndices 4 u8 into the mesh's BoneBindings, Normal
+  3f, TextureCoordinates0 2f), `PrimaryTopology.Indices` (type 3: count, ptr; Int32 per
+  corner), `Groups` (MaterialIndex, TriFirst, TriCount) and `BoneBindings` (36 bytes:
+  BoneName ptr, OBBMin 3f, OBBMax 3f, TriangleIndices count+ptr, always empty). **OBBMin/
+  OBBMax are the bounding box, in the bone's own space (its InverseWorldTransform), of the
+  vertices that bone influences**: recomputing them on two shipped models matched the
+  stored values to 0.00002. The vertex sector carries one marshalling entry (count, data
+  offset, type sector, type offset) that must follow the new array. All other topology
+  tables are empty in 256 of 260 character models. Still missing: new skeletons, new
+  `.mdl16` manifests, and animation writing.
 - `Curve2`'s `Degree` field's precise interpolation semantics beyond "0 = near-constant"
   aren't confirmed in depth (not yet needed for anything attempted so far).

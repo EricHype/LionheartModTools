@@ -40,9 +40,14 @@ Character Template's `Model=` field actually resolves to real `.gr2` files.
   coexists alongside the original under its own `Characters/...` path (see below) — the
   binary format has been read and partially understood from real examples, but no
   encoder exists and round-tripping it hasn't been attempted.
-- **New mesh topology** (adding/removing vertices or triangles) — `gltf_to_gr2.py`
-  requires unchanged vertex/triangle/bone counts; retopology needs a general
-  sector/fixup-table rebuild.
+- ~~**New mesh topology**~~ **Now supported (2026-12-22):** `gr2_mesh_writer.py
+  <template.MODEL.GR2> <mesh.glb> <out.MODEL.GR2>` writes a mesh with any vertex and
+  triangle count onto a shipped model's skeleton. It appends new vertex, index, group and
+  bone-binding arrays and repoints the old references, so nothing else in the file moves.
+  Proven in game (the bear cub, subdivided to 4x the triangles). Every bone the mesh is
+  weighted to must exist in the template skeleton. It works on 210 of 260 character
+  models; not yet on the rigid, unweighted parts (player heads and helmets) or the 4
+  models with adjacency tables. `tests/test_gr2_mesh_writer.py`.
 - **Encoding a new texture as BinkTC0** — decoding only (`binktc0_decode.py`). Not a
   real blocker: `Texture.Encoding=1` (raw, uncompressed) is a legitimate alternative
   this format already supports for writing new content, and the existing extractor
