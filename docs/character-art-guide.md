@@ -10,7 +10,7 @@ Read **"What the pipeline can import today"** first. It decides what kind of art
 |---|---|
 | Retexture an existing model | **Works** (`gr2_texture_writer.py`): a PNG of any power-of-two size, with or without alpha, encoded by the game's own codec. Proven in game at 512×512. |
 | Reshape an existing model, same vertex, triangle and bone counts | **Works** (`gr2_to_gltf.py` → Blender → `gltf_to_gr2.py`). |
-| A new mesh with its own topology, on a shipped model's skeleton | **Works** (`gr2_mesh_writer.py`, 2026-12-22): any vertex and triangle count, for 256 of the 260 character models, player heads and helmets included (rigid, one bone). Not yet the 4 models with adjacency tables. |
+| A new mesh with its own topology, on a shipped model's skeleton | **Works** (`gr2_mesh_writer.py`, 2026-12-22): any vertex and triangle count, for all 260 character models, player heads and helmets included (rigid, one bone), and the Terror, whose adjacency tables are rebuilt. |
 | A new model under its own name, beside the original | **Works** (`model_manifest.py`, 2026-12-22): a new manifest cloned from a shipped creature's, naming the new mesh and reusing that creature's animations. Proven in game (`docs/adding-a-new-character.md`, Recipe C). |
 | Different proportions on a shipped skeleton (longer legs, shorter arms) | **Works** (`reproportion.py`, 2026-12-22): skeleton, mesh and clips changed together, as a new creature. Proven in game. |
 | New or edited animation clips | **Works** (`gr2_anim_writer.py`, 2026-12-22): a glTF animation written onto a shipped clip of the same skeleton, in game. On a shipped skeleton or a new one (below). |

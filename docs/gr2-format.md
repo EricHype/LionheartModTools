@@ -275,6 +275,24 @@ field-by-field instead of skipped; this is expected, not a performance bug.
   Hand` 65 files, L Hand 16, Head 13, R Foot 6, HeadNub 3, `Weapon Attach Dummy`, L Finger1), `Track Parents Bone`,
   and the player and Conquistador Guard manifests' attachments (`Bip01 Head`, `Weapon Attach Dummy`, `Bip01 R Hand`).
 
+## Adjacency tables (measured 2026-12-22 on the Terror's head, the only shipped mesh with them)
+
+All three are Int32 arrays in `PrimaryTopology`. Vertices are matched by exact position, so the two copies of a
+vertex on a UV seam count as one.
+
+- `VertexToVertexMap`, one per vertex: the next vertex at the same position, a ring in ascending index order; a
+  vertex alone points to itself. 745 of 745 match.
+- `SideToNeighborMap`, one per side, side `3 * triangle + k` running from corner k to k + 1: the next side on the same
+  pair of positions (either direction), stored as `(triangle << 2) | k`. All sides on one edge form a ring in
+  ascending side order, so on an ordinary edge the two sides point at each other, and three- and four-way edges and
+  duplicated triangles cycle through. 3,204 of 3,204 match.
+- `VertexToTriangleMap`, one per vertex: a triangle using the vertex. The shipped table is stale: each value names a
+  set of vertices that fits inside exactly one current triangle under a different number, so it was built before
+  the triangles were reordered. Nothing in `Lionheart.exe` calls a Granny topology function (it reads vertices,
+  indices and triangle groups only), so the game never noticed. `gr2_mesh_writer.adjacency` rebuilds all three, with
+  the first triangle for this one.
+- The Terror's `PrimaryVertexData` has no `VertexAnnotationSets` field at all: an older layout.
+
 ## Not yet done
 
 - No writer/encoder exists yet for the *container* — this is read-only in the sense that
@@ -294,7 +312,8 @@ field-by-field instead of skipped; this is expected, not a performance bug.
   vertices that bone influences**: recomputing them on two shipped models matched the
   stored values to 0.00002. The vertex sector carries one marshalling entry (count, data
   offset, type sector, type offset) that must follow the new array. All other topology
-  tables are empty in 256 of 260 character models. **Rigid parts** (player heads and
+  tables are empty in 256 of 260 character models; the other 4 are one file, the Terror
+  (`Head` mesh, 745 vertices, 1,068 triangles), with adjacency tables (see below). **Rigid parts** (player heads and
   helmets, the Terror's head variations: 46 meshes) use a 32-byte vertex with no weights
   (Position 3f, Normal 3f, TextureCoordinates0 2f) and bind exactly one bone; their OBB is
   the box around the vertices *and the bone's origin*, in bone space, which matched all 46

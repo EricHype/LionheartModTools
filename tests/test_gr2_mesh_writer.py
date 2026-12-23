@@ -7,12 +7,15 @@ Needs the game's `data.dat.vanilla.bak`; the tests skip without it. Writes only 
 In-game check, 2026-12-22: the bear cub (Fang) subdivided to 1,624 triangles with each new vertex pushed out 12 units
 loaded, rendered swollen beside the vanilla bear's screenshot, and played its idle without tearing. Rigid parts, the
 same day: the player's helmet subdivided with new vertices pushed out 15 units rendered as a ball about three times
-the head's size and stayed on the head through a walk.
+the head's size and stayed on the head through a walk. The Terror (adjacency tables rebuilt), the same day: subdivided
+with no push it looked and walked like the vanilla Terror; with new vertices pushed out 8 units it drew as a bloated
+pale shape and walked.
 """
 from __future__ import annotations
 
 import json
 import math
+import struct
 import sys
 import tempfile
 import unittest
@@ -218,6 +221,74 @@ class RigidPartTest(unittest.TestCase):
         v[0] = (v[0][0], ["HMA", "Bip01 Head"], [0.5, 0.5], v[0][3], v[0][4])
         with self.assertRaisesRegex(ValueError, "rigid part"):
             w.replace_mesh(doc, mesh, w.skeleton_bones(doc, model), v, g, i)
+
+
+TERROR = "Resources/Models3D/Enemies/Terrors/Models/Terror/Terror.MODEL.gr2"
+
+
+def topology(raw: bytes) -> dict:
+    doc = w.Gr2Doc(raw)
+    mesh = field(_group_repeated_records(field(field(doc.root, "Models").value[0], "MeshBindings").value, ["Mesh"])[0],
+                 "Mesh").value
+    out = {}
+    for el in field(mesh, "PrimaryTopology").value:
+        if el.name == "Groups" or el.value is None:
+            continue
+        n = doc.u32(el.data_sector_id, el.offset)
+        p = doc.ptrs[el.data_sector_id].get(el.offset + 4)
+        out[el.name] = list(struct.unpack_from("<%di" % n, doc.data[p.dst_sector], p.dst_offset)) if n else []
+    vd = field(mesh, "PrimaryVertexData").value
+    out["pos"] = [tuple(flat(field(r, "Position"))) for r in field(vd, "Vertices").value]
+    return out
+
+
+@unittest.skipUnless(DAT.is_file(), "needs data.dat.vanilla.bak")
+class AdjacencyTest(unittest.TestCase):
+    """The Terror's head, the only shipped mesh with adjacency tables (all four Terror models are the same file)."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.tmp = tempfile.TemporaryDirectory()
+        cls.dir = Path(cls.tmp.name)
+        cls.src = cls.dir / "terror.gr2"
+        with zipfile.ZipFile(DAT) as z:
+            cls.src.write_bytes(z.read(TERROR))
+        cls.gltf = cls.dir / "terror.gltf"
+        g2g.export_model(str(cls.src), str(cls.gltf), [])
+        cls.orig = topology(cls.src.read_bytes())
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.tmp.cleanup()
+
+    def test_rebuilt_tables_match_the_shipped_ones(self):
+        out = self.dir / "same.gr2"
+        w.write(str(self.src), str(self.gltf), str(out))
+        new = topology(out.read_bytes())
+        for t in ("Indices", "VertexToVertexMap", "SideToNeighborMap"):
+            self.assertEqual(self.orig[t], new[t], t)
+        # the shipped VertexToTriangleMap is stale (built under another triangle order); ours names a real triangle
+        idx = new["Indices"]
+        self.assertTrue(all(v in idx[3 * t:3 * t + 3] for v, t in enumerate(new["VertexToTriangleMap"])))
+
+    def test_new_topology_gets_consistent_tables(self):
+        doc = w.Gr2Doc(self.src.read_bytes())
+        gltf, bin_data = read_gltf_or_glb(self.gltf)
+        model = field(doc.root, "Models").value[0]
+        mesh = field(_group_repeated_records(field(model, "MeshBindings").value, ["Mesh"])[0], "Mesh").value
+        sv, sg, si = subdivide(*w.mesh_from_gltf(gltf, bin_data, 0, [""]))
+        w.replace_mesh(doc, mesh, w.skeleton_bones(doc, model), sv, sg, si)
+        new = topology(doc.to_bytes())
+        idx, pos, v2v, s2n = new["Indices"], new["pos"], new["VertexToVertexMap"], new["SideToNeighborMap"]
+        self.assertEqual((len(v2v), len(s2n)), (len(sv), len(si)))
+        self.assertTrue(all(pos[v2v[v]] == pos[v] for v in range(len(pos))))
+
+        def ends(side):
+            t, k = side // 3, side % 3
+            return {pos[idx[3 * t + k]], pos[idx[3 * t + (k + 1) % 3]]}
+        for s in range(len(s2n)):
+            n = (s2n[s] >> 2) * 3 + (s2n[s] & 3)
+            self.assertEqual(ends(n), ends(s))
 
 
 if __name__ == "__main__":

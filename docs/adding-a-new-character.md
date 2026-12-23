@@ -44,10 +44,11 @@ Character Template's `Model=` field actually resolves to real `.gr2` files.
   triangle count onto a shipped model's skeleton. It appends new vertex, index, group and
   bone-binding arrays and repoints the old references, so nothing else in the file moves.
   Proven in game (the bear cub, subdivided to 4x the triangles). Every bone the mesh is
-  weighted to must exist in the template skeleton. It works on 256 of 260 character
+  weighted to must exist in the template skeleton. It works on all 260 character
   models, including the rigid, unweighted parts (player heads and helmets, also proven in
   game): a rigid part follows its one bone, so a mesh weighted to any other is refused.
-  The 4 models with adjacency tables are refused. `tests/test_gr2_mesh_writer.py`.
+  The Terror's adjacency tables are rebuilt for the new triangles (proven in game, 2026-12-22).
+  `tests/test_gr2_mesh_writer.py`.
 - ~~**Encoding a new texture as BinkTC0**~~ **Now supported:** `gr2_texture_writer.py
   <model.gr2> <skin.png> <out.gr2>` encodes through the game's own `granny2.dll` (BinkTC0,
   like all 923 shipped textures), any power-of-two size, alpha included. No shipped

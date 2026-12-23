@@ -18,8 +18,10 @@ Limits, checked rather than assumed:
 - every bone the new mesh is weighted to must already exist in the template's skeleton (bone names are reused, no
   strings are added);
 - at most 4 influences per vertex (stored as u8 weights summing to 255) and at most 256 bone bindings per mesh;
-- the template mesh's other topology tables (Indices16, VertexToVertexMap, SideToNeighborMap, ...) must be empty, as
-  they are in every character model surveyed; a non-empty one is refused rather than left stale;
+- adjacency tables (VertexToVertexMap, VertexToTriangleMap, SideToNeighborMap), which only the Terror's head mesh
+  carries, are rebuilt for the new triangles (see `adjacency`); the other topology tables (Indices16,
+  BonesForTriangle, TriangleToBoneIndices, TriAnnotationSets) must be empty, as in every character model, and a
+  non-empty one is refused rather than left stale;
 - materials: each glTF primitive becomes one group; its MaterialIndex is the template binding of the same name, or
   the primitive's position if no name matches.
 
@@ -32,7 +34,7 @@ Two vertex layouts, taken from the template mesh:
   variations (46 meshes). A rigid part follows the one bone its template binds; the new mesh may be unskinned or
   weighted to that bone only, and anything else is refused. Its box also takes in the bone's origin, as all 46 shipped
   ones do.
-Together these cover 256 of the 260 character models; the other 4 carry adjacency tables and are refused.
+Together these cover all 260 character models.
 
 Usage:
     python gr2_mesh_writer.py <template.MODEL.GR2> <mesh.gltf|.glb> <out.MODEL.GR2>
@@ -242,8 +244,49 @@ def _invert_affine(m: list[float]) -> list[float]:
     return [r[0], r[3], r[6], 0.0, r[1], r[4], r[7], 0.0, r[2], r[5], r[8], 0.0, t[0], t[1], t[2], 1.0]
 
 
-EMPTY_TABLES = ["Indices16", "VertexToVertexMap", "VertexToTriangleMap", "SideToNeighborMap", "BonesForTriangle",
-                "TriangleToBoneIndices", "TriAnnotationSets"]
+EMPTY_TABLES = ["Indices16", "BonesForTriangle", "TriangleToBoneIndices", "TriAnnotationSets"]
+ADJACENCY = ["VertexToVertexMap", "VertexToTriangleMap", "SideToNeighborMap"]
+
+
+def adjacency(positions: list[tuple[float, float, float]], indices: list[int]) -> dict[str, list[int]]:
+    """Granny's adjacency tables for a triangle list, as measured on the Terror's head (2026-12-22), the only shipped
+    mesh that has them. Vertices are matched by exact stored position, so seam vertices count as one.
+        VertexToVertexMap    per vertex: the next vertex at the same position, a ring in ascending index order (a
+                             vertex alone points to itself); 745 of 745 shipped entries match
+        SideToNeighborMap    per side (3 * triangle + edge, edge k runs from corner k to k + 1): every side on the same
+                             pair of positions, either direction, joins a ring in ascending side order, and each entry
+                             is the next side as (triangle << 2) | edge. Two triangles on an edge point at each other;
+                             a lone side points at itself. 3204 of 3204 match, including three- and four-way edges
+        VertexToTriangleMap  per vertex: a triangle that uses it, here the first. The shipped table was built under an
+                             older triangle order and never updated (each value names a triangle that holds those
+                             vertices under another number), so it can't be matched; the game calls no Granny
+                             topology function, and these tables only keep the file consistent."""
+    key = [struct.pack(E + "3f", *p) for p in positions]
+    rings: dict[bytes, list[int]] = {}
+    for v, k in enumerate(key):
+        rings.setdefault(k, []).append(v)
+    v2v = [0] * len(positions)
+    for vs in rings.values():
+        for i, v in enumerate(vs):
+            v2v[v] = vs[(i + 1) % len(vs)]
+    tris = len(indices) // 3
+    v2t = [-1] * len(positions)
+    for t in range(tris):
+        for v in indices[3 * t:3 * t + 3]:
+            if v2t[v] < 0:
+                v2t[v] = t
+    v2t = [max(t, 0) for t in v2t]
+    sides: dict[frozenset, list[int]] = {}
+    for t in range(tris):
+        for e in range(3):
+            a, b = indices[3 * t + e], indices[3 * t + (e + 1) % 3]
+            sides.setdefault(frozenset((key[a], key[b])), []).append(3 * t + e)
+    s2n = [0] * (3 * tris)
+    for ss in sides.values():
+        for i, sd in enumerate(ss):
+            n = ss[(i + 1) % len(ss)]
+            s2n[sd] = (n // 3) << 2 | (n % 3)
+    return {"VertexToVertexMap": v2v, "VertexToTriangleMap": v2t, "SideToNeighborMap": s2n}
 
 
 def replace_mesh(doc: Gr2Doc, mesh_fields, bones: dict, verts, groups, indices) -> dict:
@@ -254,7 +297,7 @@ def replace_mesh(doc: Gr2Doc, mesh_fields, bones: dict, verts, groups, indices) 
         el = field(topo, t)
         if el is not None and el.value:
             raise ValueError(f"mesh {name!r}: {t} is not empty; this writer would leave it stale")
-    if field(mesh_fields, "MorphTargets").value or field(vd, "VertexAnnotationSets").value:
+    if any(el is not None and el.value for el in (field(mesh_fields, "MorphTargets"), field(vd, "VertexAnnotationSets"))):
         raise ValueError(f"mesh {name!r} has morph targets or vertex annotations; not supported")
 
     # --- vertex layout, read from the template's first two vertices
@@ -340,6 +383,11 @@ def replace_mesh(doc: Gr2Doc, mesh_fields, bones: dict, verts, groups, indices) 
     # Indices (Int32 each), Groups (3 x Int32 each)
     type3(field(topo, "Indices"), struct.pack(E + "%di" % len(indices), *indices), len(indices))
     type3(field(topo, "Groups"), b"".join(struct.pack(E + "3i", *g) for g in groups), len(groups))
+    rebuilt = [t for t in ADJACENCY if field(topo, t) is not None and field(topo, t).value]
+    if rebuilt:                                   # only the Terror's head has these; rebuild them for the new triangles
+        tables = adjacency([v[0] for v in verts], indices)
+        for t in rebuilt:
+            type3(field(topo, t), struct.pack(E + "%di" % len(tables[t]), *tables[t]), len(tables[t]))
 
     # BoneBindings: BoneName ptr, OBBMin 3f, OBBMax 3f, TriangleIndices [count][ptr] = 36 bytes
     bb = field(mesh_fields, "BoneBindings")
