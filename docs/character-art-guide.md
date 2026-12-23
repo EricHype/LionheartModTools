@@ -14,6 +14,7 @@ Read **"What the pipeline can import today"** first. It decides what kind of art
 | A new model under its own name, beside the original | **Works** (`model_manifest.py`, 2026-12-22): a new manifest cloned from a shipped creature's, naming the new mesh and reusing that creature's animations. Proven in game (`docs/adding-a-new-character.md`, Recipe C). |
 | Different proportions on a shipped skeleton (longer legs, shorter arms) | **Works** (`reproportion.py`, 2026-12-22): skeleton, mesh and clips changed together, as a new creature. Proven in game. |
 | New or edited animation clips | **Works** (`gr2_anim_writer.py`, 2026-12-22): a glTF animation written onto a shipped clip of the same skeleton, in game. On a shipped skeleton or a new one (below). |
+| A generated or downloaded mesh, with no bones, as a new creature | **Works** (`gr2_fit.py`, 2026-12-22, proven in game): fitted onto a shipped creature's skeleton (limbs moved onto its bones, skinned by distance) and playing that creature's clips. A text-to-3D ghoul on the Thug Boss (`docs/adding-a-new-character.md`, Recipe G). |
 | A new skeleton (own bones, names, hierarchy, rest pose) | **Works** (`gr2_rig_writer.py`, 2026-12-22, proven in game): a rigged glTF (armature, skinned mesh, every clip) becomes a new creature. The root must be `Bip01`, and any launch bone the creature's ability scripts name must exist. |
 
 What this means for sourcing:

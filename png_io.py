@@ -30,6 +30,8 @@ def read_rgb(path) -> tuple[int, int, bytearray]:
             assert inter == 0, "interlaced PNGs are not supported"
         elif tag == b"IDAT":
             idat += body
+        elif tag == b"IEND":
+            break
         i += 12 + ln
     raw, stride = zlib.decompress(idat), w * 3
     out, prev, p = bytearray(), bytearray(stride), 0
@@ -123,6 +125,8 @@ def read_rgba(path) -> tuple[int, int, bytearray]:
             trns = body
         elif tag == b"IDAT":
             idat += body
+        elif tag == b"IEND":
+            break          # anything after it is not image data (Blender pads embedded PNGs to 4 bytes with spaces)
         i += 12 + ln
     bpp = _CHANNELS[ct]
     raw, stride = zlib.decompress(idat), w * bpp

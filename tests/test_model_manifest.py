@@ -71,6 +71,32 @@ class ManifestTest(unittest.TestCase):
         self.assertEqual(info["animations"], mm.describe(bear)["animations"])
         self.assertAlmostEqual(info["footprint"][0][0], 1.5 * mm.describe(bear)["footprint"][0][0], places=4)
 
+    def test_body_slot_names_the_model_file(self):
+        """The slot table names the model FILE, not the sidecar's Short Name: true of every shipped creature with a
+        Body slot except the player's composite Human Male."""
+        n = 0
+        for path, data in self.all.items():
+            info = mm.describe(data)
+            body = [v for s, v, _ in mm.slots(data) if s == "Body" and v]
+            if not info["model"] or not body or path.endswith("/Human Male"):
+                continue
+            n += 1
+            self.assertEqual(body[0].lower(), info["model"].rsplit("/", 1)[1].lower(), path)
+        self.assertEqual(n, 188)
+
+    def test_renamed_model_renames_its_slots(self):
+        """A slot left naming the old file spawned an invisible creature that never moved (2026-12-22)."""
+        out, log = mm.clone(self.all["Characters/Monsters/Thugs/Thug Boss"], "Characters/Monsters/Undead/Grave Ghoul",
+                            "Models3D/Fixt Tests/Grave Ghoul/Ghoul")
+        self.assertEqual([v for s, v, _ in mm.slots(out) if v], ["Ghoul"])
+        self.assertIn("Body: Thug Boss -> Ghoul", log)
+        shifter = self.all["Characters/Monsters/Demon Shapeshifter"]   # slot "Shapeshifter", file "ShapeShifter"
+        out, _ = mm.clone(shifter, "Characters/Monsters/Mimic", "Models3D/X/Mimic")
+        self.assertEqual([v for s, v, _ in mm.slots(out) if v], ["Mimic"])
+        dwarf = self.all["Characters/Dwarf"]          # its file is "Idle", also a sequence name, and it has no slot
+        out, _ = mm.clone(dwarf, "Characters/Dwarf 2", "Models3D/X/Dwarf2")
+        self.assertEqual(out.count(mm._s("Idle")), dwarf.count(mm._s("Idle")))
+
     def test_missing_string_is_refused(self):
         with self.assertRaisesRegex(ValueError, "not found"):
             mm.clone(self.all["Characters/Monsters/Animals/Bear Cub"], "Characters/X", extra={"No Such": "Thing"})

@@ -164,6 +164,18 @@ Bear Cub left vanilla). Nothing shipped is replaced, so ordinary bears are untou
    resizes the creature's outline on the ground if the new model is bigger or smaller.
 4. **Use it.** Point a Character Template's `Model=` at `Characters/Monsters/Animals/BlueBear`.
 
+Two traps, both found the hard way on 2026-12-22 with a generated ghoul on the Thug Boss. In each case the creature
+spawned (it was in the save, with its target and sequence) but the model was missing, and nothing reported an error:
+
+- **The slot table names the model file.** A manifest's `Character Slot Types/Body` slot holds the model's file name
+  without its folder (`Thug Boss`); in all 188 shipped creatures with one it matches, case aside. The ghoul's file was
+  renamed to `Ghoul` with the slot still saying `Thug Boss`: it drew nothing and stood frozen at its spawn point.
+  `model_manifest.py clone` now renames the slot with the file, so either name works. The sidecar's `Short Name` does
+  not matter here (18 shipped models say `undefined`).
+- **Never shrink a mesh to nothing to hide it.** Replacing the Thug Boss's sword with one zero-area triangle made the
+  whole model invisible, body included, though the creature walked and fought. `gr2_mesh_writer.py` now refuses a mesh
+  under 1 square unit (no shipped mesh, of 528, is that small). To lose a part, keep it or give it a real mesh.
+
 What a manifest is, so its limits make sense: the whole serialized entity (8 to 9 KB),
 not a path list. It holds the mesh path, the animation paths, the sounds, a 9-point
 footprint, its own path (`Models/Characters/.../-BlueBear`) and a pre-rendered sprite of
@@ -250,6 +262,42 @@ differently named animation. The template creature supplies only the file layout
 - **Every template clip must be supplied.** A creature missing its Death clip would break, so the tool refuses.
 - A shipped bear exported and written back keeps all 31 bones, parents and flags, positions within 0.00002.
 
+## Recipe G — a generated or downloaded mesh on a shipped creature
+
+In game 2026-12-22: a grave ghoul generated from text, fitted by hand with the steps `gr2_fit.py` now automates,
+walked the Barcelona Gate District on the Thug Boss's skeleton and clips, summoned from Raymundo's test menu. The tool
+reproduces that model to 1.24 units per vertex and on 1,346 of 1,358 vertices' main bone, and its own output, built
+exactly as below (a Y-up Blender export, `gr2_fit.py build`, the creature from the enemy editor's code), rendered and
+walked there too.
+
+1. **Picture.** A text-to-image model, prompted for the creature standing in a T-pose, front view, plain background.
+   The ghoul came from FLUX.1-schnell (Apache 2.0) on its Hugging Face space. Ask for the template's pose: the fit
+   moves limbs onto bones, it does not repose them.
+2. **Mesh.** An image-to-3D model makes a textured mesh. TRELLIS (MIT) gave a clean one with a 1024x1024 texture.
+3. **Decimate** to about a shipped creature's triangle count (most enemies have 710 to 1,030; table in
+   `character-art-guide.md`). In Blender: Decimate modifier, Collapse, Symmetry on X, then export as `.glb`. The
+   ghoul went from 6,970 to 1,100.
+4. **Fit and build:**
+
+       python gr2_fit.py build "Characters/Monsters/Thugs/Thug Boss" "Characters/Monsters/Undead/Grave Ghoul" \
+           ghoul.glb --mod mods/my-mod
+
+   This scales the mesh to the template's height, moves its arms and legs onto the template's limb bones, skins it to
+   the nearest bones, puts its image on the body's texture, and writes the model, sidecar and manifest (see the
+   `gr2_fit.py` docstring for each step). The template's other meshes stay: the ghoul carries the Thug Boss's sword.
+   `gr2_fit.py fit` writes just the `.MODEL.GR2`, to look at in Blender first (`gr2_to_gltf.py` with the template's
+   clips).
+5. **Creature.** In the enemy editor, **Make a new enemy from this** on a creature using the template, set its model to
+   the new path, and **Spawn it in the game** to summon it from Raymundo.
+
+Limits:
+- **Skinning is by distance**, two bones per vertex. Fine for a walk cycle; loose cloth and long hair follow whichever
+  bone is nearest and can stretch.
+- **The limb warp needs a two-legged Biped skeleton** and, for the arms, a T-posed one. On anything else it is skipped
+  (the log says so) and the mesh is only scaled and placed, so pick a template shaped like the mesh.
+- **The texture must be PNG**, embedded in the `.glb` or given with `--texture`. It is resized to the body texture's
+  size (256x256 for most).
+
 ## Testing gotchas (shared with any new-entity mod work)
 
 - New entities placed in a `.zax` don't appear on saves that have already visited that
@@ -259,3 +307,8 @@ differently named animation. The template creature supplies only the file layout
 - Confirm `Lionheart.exe` is not running before repacking/building — the file lock
   causes `PermissionError`/`WinError 5` otherwise.
 - `data.dat` must be repacked with `--compression store` — see SKILL.md.
+- **A creature that exists but is not drawn and never leaves its spawn point** has no model: the engine created the
+  entity (a save lists it, with its target and `Cur Sequence`) but could not build its look, and says nothing. Check
+  the manifest's slot table against the model's file name and that no mesh is empty (Recipe C's two traps) before
+  suspecting the mesh data. The play bot can't see what it can't see: read the creature's `Position` and `Home Pos` from
+  a save to tell "invisible" from "off screen".

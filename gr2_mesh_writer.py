@@ -22,6 +22,10 @@ Limits, checked rather than assumed:
   carries, are rebuilt for the new triangles (see `adjacency`); the other topology tables (Indices16,
   BonesForTriangle, TriangleToBoneIndices, TriAnnotationSets) must be empty, as in every character model, and a
   non-empty one is refused rather than left stale;
+- the new mesh must have area: at least MIN_AREA square units over all its triangles. A mesh shrunk to nothing to
+  hide a part (the Thug Boss's sword as one zero-area triangle, 2026-12-22) made the WHOLE model invisible in game,
+  body included, while the creature still walked and fought. No shipped mesh comes near it: the smallest of all 528,
+  across 329 models, is over 1 square unit. To lose a part, keep it or give it a real mesh;
 - materials: each glTF primitive becomes one group; its MaterialIndex is the template binding of the same name, or
   the primitive's position if no name matches.
 
@@ -226,6 +230,18 @@ def quantize_weights(ws: list[float]) -> list[int]:
 # Replace one mesh
 # ---------------------------------------------------------------------------
 
+def mesh_area(positions, indices) -> float:
+    """Total area of the triangles, in the positions' units squared."""
+    total = 0.0
+    for t in range(0, len(indices) - 2, 3):
+        a, b, c = (positions[indices[t + k]] for k in range(3))
+        u = [b[i] - a[i] for i in range(3)]
+        v = [c[i] - a[i] for i in range(3)]
+        total += 0.5 * math.sqrt((u[1] * v[2] - u[2] * v[1]) ** 2 + (u[2] * v[0] - u[0] * v[2]) ** 2
+                                 + (u[0] * v[1] - u[1] * v[0]) ** 2)
+    return total
+
+
 SKINNED = {"Position", "BoneWeights", "BoneIndices", "Normal", "TextureCoordinates0"}
 RIGID = {"Position", "Normal", "TextureCoordinates0"}
 
@@ -244,6 +260,7 @@ def _invert_affine(m: list[float]) -> list[float]:
     return [r[0], r[3], r[6], 0.0, r[1], r[4], r[7], 0.0, r[2], r[5], r[8], 0.0, t[0], t[1], t[2], 1.0]
 
 
+MIN_AREA = 1.0      # square units; see the module docstring
 EMPTY_TABLES = ["Indices16", "BonesForTriangle", "TriangleToBoneIndices", "TriAnnotationSets"]
 ADJACENCY = ["VertexToVertexMap", "VertexToTriangleMap", "SideToNeighborMap"]
 
@@ -325,6 +342,11 @@ def replace_mesh(doc: Gr2Doc, mesh_fields, bones: dict, verts, groups, indices) 
     else:
         raise ValueError(f"mesh {name!r}: vertex fields {sorted(layout)} are neither the 40-byte skinned layout "
                          f"nor the 32-byte rigid one")
+
+    area = mesh_area([p for p, _, _, _, _ in verts], indices)
+    if area < MIN_AREA:
+        raise ValueError(f"mesh {name!r} has a total area of {area:.3g} square units. A mesh shrunk to nothing makes "
+                         f"the whole model invisible in game, not just this part; keep the part or give it a real mesh")
 
     # --- bone bindings: the bones the new mesh uses, in skeleton order
     used = []

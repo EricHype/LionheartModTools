@@ -9,7 +9,8 @@ loaded, rendered swollen beside the vanilla bear's screenshot, and played its id
 same day: the player's helmet subdivided with new vertices pushed out 15 units rendered as a ball about three times
 the head's size and stayed on the head through a walk. The Terror (adjacency tables rebuilt), the same day: subdivided
 with no push it looked and walked like the vanilla Terror; with new vertices pushed out 8 units it drew as a bloated
-pale shape and walked.
+pale shape and walked. And a negative one: a model whose sword was replaced by one zero-area triangle (to hide it)
+drew nothing at all in game, body included, though the creature walked and fought; hence the area check.
 """
 from __future__ import annotations
 
@@ -151,6 +152,17 @@ class MeshWriterTest(unittest.TestCase):
                 if any(n == bone for n, _ in v_[3]):
                     p = w.mat4_apply(iwt, v_[0])
                     self.assertTrue(all(lo[k] - 0.01 <= p[k] <= hi[k] + 0.01 for k in range(3)), bone)
+
+    def test_mesh_without_area_is_refused(self):
+        """A zero-area mesh, used to hide a part, made the whole model invisible in game (2026-12-22)."""
+        doc = w.Gr2Doc(self.src.read_bytes())
+        gltf, bin_data = read_gltf_or_glb(self.gltf)
+        model = field(doc.root, "Models").value[0]
+        mesh = field(_group_repeated_records(field(model, "MeshBindings").value, ["Mesh"])[0], "Mesh").value
+        v, _, _ = w.mesh_from_gltf(gltf, bin_data, 0, [""])
+        flat_ = [v[0]] * 3                                     # one triangle, all three corners at one point
+        with self.assertRaisesRegex(ValueError, "invisible"):
+            w.replace_mesh(doc, mesh, w.skeleton_bones(doc, model), flat_, [(0, 0, 1)], [0, 1, 2])
 
     def test_unknown_bone_is_refused(self):
         j = json.loads(self.gltf.read_text())

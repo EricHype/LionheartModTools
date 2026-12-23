@@ -29,8 +29,10 @@ They need Lionheart installed and a save they don't mind playing on.
 | 6 | The creature appears beside them in the game | **Spawn it in the game**, **Install my mod in the game**, then Raymundo's menu. Did it appear? |
 | 7 | The test menu is taken out | Do they notice the orange notice at the top and use **Test menu...**? |
 
-Task 6 is also the first in-game check that summoning from a conversation works. If
-nothing appears, note it: that's an editor bug, not the tester's mistake.
+Summoning from a conversation itself is proven: the play bot summoned creature cans saved by
+`enemyedit_core` from Raymundo's menu on 2026-12-22, and each appeared beside the player and
+fought. Task 6 still checks that a tester can get there. If nothing appears, note it: that's an
+editor bug, not the tester's mistake.
 
 ## Afterwards, ask
 

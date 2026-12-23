@@ -24,6 +24,14 @@ one with exact strings swapped, which is what this module does. The snapshot spr
 
 `clone` keeps the template's animations unless `--anim-dir` moves them, and writes the manifest you put at
 `files/Cache/Models/<new path>.mdl16` in a mod.
+
+The slot table names the model FILE each slot draws from: "Character Slot Types/Body" then the file's name without its
+folder ("Thug Boss"). In all 188 shipped creature manifests with a Body slot it equals the file name, without regard
+to case (Demon Shapeshifter's "Shapeshifter" names "ShapeShifter"), even where the sidecar's Short Name says
+"undefined". 23 manifests (Lava Troll, Ogre, Terror...) hold the file name once more, after an empty Weapon slot in a
+one-entry pair whose meaning is unknown; `clone` leaves that alone. So
+when `--model` gives the file a new name, `clone` renames those slot values with it. A slot left naming the old file
+gave a creature that spawned in game but never drew or moved (2026-12-22, a ghoul on the Thug Boss as "Ghoul").
 """
 from __future__ import annotations
 
@@ -90,6 +98,29 @@ def replace_string(data: bytes, old: str, new: str) -> tuple[bytes, int]:
     return data.replace(a, b), data.count(a)
 
 
+SLOT_PREFIX = "Character Slot Types/"
+
+
+def slots(data: bytes) -> list[tuple[str, str, int]]:
+    """(slot, value, offset of the value's length) for every slot-table entry: a "Character Slot Types/<slot>" string
+    followed directly by the value string: the model file the slot draws from, or empty for none."""
+    out, key = [], _s(SLOT_PREFIX)[4:]
+    i = -1
+    while (i := data.find(key, i + 1)) >= 0:
+        n = struct.unpack_from(E + "I", data, i - 4)[0] if i >= 4 else -1
+        if n < len(key) or i + n + 4 > len(data):
+            continue
+        name = data[i:i + n].decode("latin-1")
+        at = i + n
+        m = struct.unpack_from(E + "I", data, at)[0]
+        if m > 200 or at + 4 + m > len(data):
+            continue
+        value = data[at + 4:at + 4 + m]
+        if all(32 <= c < 127 for c in value):
+            out.append((name[len(SLOT_PREFIX):], value.decode("latin-1"), at))
+    return out
+
+
 def clone(template: bytes, new_character_path: str, model: str | None = None, anim_dir: str | None = None,
           footprint_scale: float | None = None, extra: dict[str, str] | None = None) -> tuple[bytes, list[str]]:
     """A new manifest from a shipped one. Returns (bytes, a log of what changed)."""
@@ -111,6 +142,13 @@ def clone(template: bytes, new_character_path: str, model: str | None = None, an
         if not n:
             raise ValueError(f"string {old!r} not found in the template")
         log.append(f"{old} -> {new} ({n}x)")
+    if model and info["model"]:
+        old_leaf, new_leaf = info["model"].rsplit("/", 1)[-1], model.rstrip("/").rsplit("/", 1)[-1]
+        if old_leaf != new_leaf:
+            for slot, value, at in reversed(slots(data)):
+                if value.lower() == old_leaf.lower():          # the engine matches without case: Shapeshifter
+                    data = data[:at] + _s(new_leaf) + data[at + 4 + len(value.encode("latin-1")):]
+                    log.append(f"{slot}: {old_leaf} -> {new_leaf}")
     if footprint_scale:
         fp = footprint(data)
         if fp is None:
