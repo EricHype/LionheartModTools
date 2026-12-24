@@ -1,0 +1,70 @@
+# Art check: does a new creature belong in the game?
+
+`artcheck.py` is an art director's first pass on a creature model. It measures the model, compares it with every
+shipped creature and NPC model, and renders it beside its peers at the size the player sees it. The numbers say what
+is unusual; the lineup is for the judgement, which is yours.
+
+    python artcheck.py check "Characters/Monsters/Undead/Grave Ghoul" --mod mods/my-mod --peers "Ghoul Male,Zombie"
+
+It writes `artcheck_out/<name>/report.md` and `lineup.png` in about 30 seconds. Without `--peers` it picks the four
+shipped models nearest on the measures. It needs Blender 5.x (`--blender`, or `LH_BLENDER`).
+
+## The lineup
+
+Top row: each creature at game size, every game pixel drawn 3x3. Bottom row: the same renders at 4x, for detail. All
+stand in the first frame of their Idle clip, seen from 30 degrees above the ground, under the same flat studio light.
+Scale: a human (the Thug Boss) is 65 game pixels tall, measured on Raymundo in game on 2026-12-22. The 30 degrees is
+an assumption from the floor tiles' 2:1 diamonds; the flat light is not the game's, so judge light and colour
+against the peers in the same picture, not against memory of the game.
+
+## The measures
+
+`artcheck_baseline.json` holds them for 184 shipped models (every Characters/Monsters and Characters/NPC model),
+made by `python artcheck.py baseline` in about 40 minutes. The report gives each one with the shipped 5% / median /
+95% and the peers' values.
+
+| Measure | Why |
+|---|---|
+| texture lightness, light-dark spread, colourfulness, share with a clear hue | the palette, on the texture's opaque pixels |
+| UV islands on the body, texture area in big pieces (islands of 2% or more) | shipped art is painted in a few dozen big pieces; a generated mesh's texture comes in hundreds of crumbs |
+| triangles | detail level |
+| height on screen | size next to the rest |
+| on screen: lightness, spread, colourfulness | the palette as the player sees it, shading included |
+| on screen: big shapes kept | the share of light-dark variation left after a blur of a twelfth of the height: big painted masses survive it, noise does not |
+
+**Judge the combination, not one measure.** Shipped art can be extreme on a measure or two: Disedira has 859 UV
+islands, the Alchemist has no big pieces at all, the black wolf has no colour. So the report flags a measure outside
+5-95% only as a fact, and counts the measures in the outer 15% on one side ("at the edge"). The median shipped model
+is at the edge on 3; the report says what share of shipped models has as many as the new one. The peers matter more
+than the whole range: a new undead should sit near the shipped undead.
+
+**The on-screen measures separate little.** Under the flat light most creatures render dark, and the Grave Ghoul's
+big-shapes score (0.26) sits among its peers' (0.18 to 0.38). They are kept for creatures that are far off; the
+lineup shows the rest.
+
+## The review
+
+`report.md` ends with six questions. Each "no" has a change, cheapest first:
+
+| Question | If no |
+|---|---|
+| 1. At game size, can you tell what it is and which way it faces? | Change the silhouette: a template whose clips fit the creature (`gr2_fit.py build` on a different shipped model), proportions (`reproportion.py`), a weapon or crest. |
+| 2. Does it break into three or four big light and dark masses? | Re-bake the texture into a few big UV islands and simplify it (Blender: Smart UV Project, then bake from the generated mesh). |
+| 3. Are its light and colour in the family of its peers? | Shift its palette toward a peer's, or regenerate the source image with the peers' look in the prompt. |
+| 4. Does it look painted like its peers, not scanned? | Regenerate in a painted style, or paint over the re-baked texture. |
+| 5. Is its size right for what it is? | Render Scaling in its MODEL.TXT. |
+| 6. Is it different enough from its peers to be worth adding? | Silhouette first, colour second. |
+
+## First use: the Grave Ghoul (2026-12-23)
+
+The ghoul from Recipe G in adding-a-new-character.md, against Ghoul Male, Ghoul Female, Zombie, Festering Undead
+and the Thug Boss it was fitted to.
+
+- Numbers: at the edge on 5 measures (28% of shipped models have 5 or more; its peers have 0 to 2): a flat, grey
+  texture (spread 0.18, clear hue on 16% against the peers' 28% to 85%), in 142 UV islands with 37% of it in big
+  pieces (peers: 16 to 30 islands, 85% to 99%), and 1,160 triangles (peers about 700).
+- Review: (1) no: with the Thug Boss's Idle and sword it reads as a thin swordsman, where the shipped ghouls hunch;
+  (2) no: one dark mass at game size, where the shipped ghouls show pale flesh; (3) borderline: the dullest of the
+  undead; (4) mostly yes; (5) yes, 60 px against 50 to 66; (6) yes, a skeletal ghoul is new.
+- Changes, in order: fit it to the Ghoul Male (a 50-bone Biped with one mesh, no sword, and ghoul clips) instead
+  of the Thug Boss; then re-bake the texture into big pieces and lighten it toward the peers' pale flesh.
