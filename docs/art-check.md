@@ -100,3 +100,11 @@ measure, height (90% of shipped models have 1 or more). 22 UV islands with 95% o
 against 0.26, 0.37, 0.11). At game size it reads as a pale, hunched ghoul, a little more olive than the Ghoul Male.
 Stretched vertices in Idle and Attack01 match the Ghoul Male's rate (6% and 7%); in Walk they are 12% against 7%,
 from the loincloth, which sits between the thighs and is weighted to both.
+
+**After fix 3 (gr2_fit's pelvis blend and weight smoothing, now on by default):** stretched vertices fell from
+67 / 37 / 32 of 543 in Walk / Attack01 / Idle to 8 / 4 / 7, below the Ghoul Male's own rate, and the loincloth no
+longer tears into a plate over the back in the crawl. Two tries that failed on the way: pinning the cloth wholly to
+the pelvis (it turned with the hips and stuck out behind like a tail) and blending by position alone (the cloth
+sits 6 units in front of the thighs, so the boundary landed on single short edges and stretched them 12 times).
+Smoothing the weights over the mesh did most of the work. At the edge on 2 measures now (78% of shipped models
+have that many): height, 41 px, and on-screen lightness, 0.17, just past the light side.

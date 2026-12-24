@@ -135,11 +135,48 @@ class FitTest(unittest.TestCase):
 
     def test_template_weights_on_itself_are_the_artists(self):
         """Copying the template's own weights onto its own mesh gives back the artist's main bones."""
-        out, log = fit.fit(self.raw, self.zup, up="z", warp_limbs=False, weights="template")
+        out, log = fit.fit(self.raw, self.zup, up="z", warp_limbs=False, weights="template", smooth_passes=0)
         self.assertIn("weights copied from the template's own mesh", log)
         new = body(out)[0]
         same = sum(a == b for (_, a), (_, b) in zip(self.verts, new))
         self.assertGreater(same / len(new), 0.95, f"{same} of {len(new)} on the artist's main bone")
+
+    def test_smoothing_spreads_a_hard_boundary(self):
+        """A strip whose left half is all bone A and right half all bone B: smoothing grades the seam over a few
+        edges, leaves the far ends alone, and keeps every vertex's weights summing to 1."""
+        pos = [(x, y, 0.0) for x in range(10) for y in (0, 1)]
+        idx = []
+        for x in range(9):
+            a, b, c, d = 2 * x, 2 * x + 1, 2 * x + 2, 2 * x + 3
+            idx += [a, b, c, b, d, c]
+        vw = [(["A"], [1.0]) if p[0] < 5 else (["B"], [1.0]) for p in pos]
+        self.assertEqual(fit.smooth_weights(pos, vw, idx, 0), vw)
+        out = fit.smooth_weights(pos, vw, idx, 4)
+        a = [dict(zip(*out[2 * x])).get("A", 0.0) for x in range(10)]
+        self.assertEqual(a[0], 1.0)
+        self.assertEqual(a[9], 0.0)
+        self.assertTrue(all(a[i] >= a[i + 1] for i in range(9)), a)
+        self.assertTrue(0.6 < a[4] < 0.9 and 0.1 < a[5] < 0.5, a)
+        for bones, ws in out:
+            self.assertAlmostEqual(sum(ws), 1.0)
+
+    def test_cloth_between_the_legs_goes_partly_to_the_pelvis(self):
+        """On the Ghoul Male's skeleton: a vertex midway between the thighs, in front, takes pelvis weight; one on a
+        thigh, one below the knees and a hand beside the thigh keep theirs."""
+        with zipfile.ZipFile(DAT) as z:
+            tpl = fit.Template(z.read(GHOUL_GR2))
+        pel, lt, lc = (tpl.bone(n) for n in ("Bip01 Pelvis", "Bip01 L Thigh", "Bip01 L Calf"))
+        mid_z = (pel[2] + lc[2]) / 2
+        cloth = (pel[0], pel[1] - 6.0, mid_z)
+        thigh = ((lt[0] + lc[0]) / 2, (lt[1] + lc[1]) / 2, (lt[2] + lc[2]) / 2)
+        shin = (lc[0], lc[1], lc[2] - 5.0)
+        hand = (lt[0] + 12.0, lt[1], mid_z)
+        legs = (["Bip01 L Thigh", "Bip01 R Thigh"], [0.5, 0.5])
+        vw = [legs, (["Bip01 L Thigh"], [1.0]), (["Bip01 L Calf"], [1.0]), (["Bip01 L Hand"], [1.0])]
+        out, n = fit.between_legs([cloth, thigh, shin, hand], vw, tpl)
+        self.assertEqual(n, 1)
+        self.assertAlmostEqual(dict(zip(*out[0]))["Bip01 Pelvis"], 0.5, delta=0.05)
+        self.assertEqual(out[1:], vw[1:])
 
     def test_height(self):
         out, log = fit.fit(self.raw, self.zup, up="z", warp_limbs=False, height=60.0)

@@ -26,6 +26,10 @@ What it does, in order:
    copy the template artist's weights from its 6 nearest body vertices on the same side, up to four bones a
    vertex. Use it for a template whose clips bend hard: on the Ghoul Male's crouching clips it cut the vertices
    on edges stretched past double length from 174 to 101 of 1,358 in the walk (the Ghoul Male's own: 31 of 451).
+   Then, either way: cloth spanning the gap between the legs (a loincloth) gives half its weight to the pelvis, so
+   the thighs do not pull it apart, and the weights are smoothed over the mesh (`--smooth`, 4 passes; 0 turns it
+   off), so no bone's weight ends at a single edge. On the rebaked Grave Ghoul (`rebake.py`) these cut the walk's
+   stretched vertices from 67 to 8 of 543.
 5. **Writes it** over the template's body mesh (`gr2_mesh_writer.replace_mesh`) and puts the image, resized to the
    body texture's size, on that texture (`gr2_texture_writer`). The template's other meshes (a weapon, say) stay; a
    mesh cannot be shrunk away (a zero-area mesh made the whole model invisible in game).
@@ -443,6 +447,79 @@ def transfer(pos, tpl: Template, k: int = 6) -> list[tuple[list[str], list[float
     return out
 
 
+def _top4(ws: dict) -> tuple[list[str], list[float]]:
+    best = sorted(ws.items(), key=lambda kv: -kv[1])[:4]
+    t = sum(w for _, w in best) or 1.0
+    return [b for b, _ in best], [w / t for _, w in best]
+
+
+def between_legs(pos, vw, tpl: Template, share: float = 0.5) -> tuple[list[tuple[list[str], list[float]]], int]:
+    """Hand part of the weight of cloth spanning the gap between the legs (a loincloth, a skirt) to the pelvis. Such
+    a vertex is about as far from one thigh bone as the other, where a vertex on a leg is much nearer its own: up to
+    `share` of its weight moves to the pelvis by that ratio (nearer / farther thigh: none below 0.45, all of share
+    from 0.8), between the knees and just above the pelvis, fading in above the knees, and only on vertices weighted
+    mostly to the legs (the hands of an A-posed template hang beside the thighs). Half, not all: cloth pinned wholly
+    to the pelvis turns with the hips and stuck out behind the Grave Ghoul like a tail in its crawl.
+    -> (weights, vertices changed). Templates without Biped pelvis, thigh and calf bones are left alone."""
+    names = ("Bip01 Pelvis", "Bip01 L Thigh", "Bip01 R Thigh", "Bip01 L Calf", "Bip01 R Calf")
+    if any(tpl.bone(n) is None for n in names):
+        return vw, 0
+    pelvis, lt, rt, lc, rc = (tpl.bone(n) for n in names)
+    knee = (lc[2] + rc[2]) / 2
+    top = pelvis[2] + 0.25 * (pelvis[2] - knee)
+    out, changed = [], 0
+    for p, (bones, ws) in zip(pos, vw):
+        if not knee < p[2] < top or sum(w for b, w in zip(bones, ws) if "Thigh" in b or "Calf" in b) < 0.5:
+            out.append((bones, ws))
+            continue
+        dl, dr = _seg_dist(p, lt, lc), _seg_dist(p, rt, rc)
+        a = share * smooth(0.45, 0.8, min(dl, dr) / max(dl, dr, 1e-9)) \
+            * smooth(knee, knee + 0.25 * (pelvis[2] - knee), p[2])
+        if a < 0.01:
+            out.append((bones, ws))
+            continue
+        acc = {b: w * (1 - a) for b, w in zip(bones, ws)}
+        acc[names[0]] = acc.get(names[0], 0.0) + a
+        out.append(_top4(acc))
+        changed += 1
+    return out, changed
+
+
+def smooth_weights(pos, vw, idx, passes: int = 4) -> list[tuple[list[str], list[float]]]:
+    """Each pass sets every vertex's weights halfway to the mean of its neighbours' (along the mesh's edges, with
+    vertices split at UV seams joined); the four strongest bones are kept at the end, not each pass (that stops the
+    spread). A boundary where one bone's weight ends at a single edge tears when the bones part; spread over a few
+    edges it bends. On the Grave Ghoul fitted to
+    the Ghoul Male (template weights), vertices on edges stretched past double fell from 67 / 37 / 32 of 543 in
+    Walk / Attack01 / Idle to 8 / 4 / 7, below the Ghoul Male's own rate."""
+    if passes <= 0:
+        return vw
+    key: dict = {}
+    weld = [key.setdefault(tuple(round(c, 3) for c in p), len(key)) for p in pos]
+    nb = [set() for _ in key]
+    for t in range(0, len(idx) - 2, 3):
+        tri = [weld[j] for j in idx[t:t + 3]]
+        for u in tri:
+            nb[u].update(x for x in tri if x != u)
+    first = {}
+    for i, k in enumerate(weld):
+        first.setdefault(k, i)
+    cur = {k: dict(zip(*vw[i])) for k, i in first.items()}
+    for _ in range(passes):
+        nxt = {}
+        for k, ws in cur.items():
+            if not nb[k]:
+                nxt[k] = ws
+                continue
+            avg: dict = {}
+            for o in nb[k]:
+                for b, w in cur[o].items():
+                    avg[b] = avg.get(b, 0.0) + w / len(nb[k])
+            nxt[k] = {b: 0.5 * ws.get(b, 0.0) + 0.5 * avg.get(b, 0.0) for b in set(ws) | set(avg)}
+        cur = nxt
+    return [_top4(cur[k]) for k in weld]
+
+
 # ---------------------------------------------------------------------------
 # texture
 # ---------------------------------------------------------------------------
@@ -488,7 +565,7 @@ def _texture(doc: mw.Gr2Doc, index: int, png: bytes, size: int | None) -> dict:
 
 def fit(template_raw: bytes, mesh_path: Path, up: str = "y", turn: float = 0.0, warp_limbs: bool = True,
         body: str | None = None, texture: Path | None = None, texture_size: int | None = None,
-        height: float | None = None, weights: str = "bones") -> tuple[bytes, list[str]]:
+        height: float | None = None, weights: str = "bones", smooth_passes: int = 4) -> tuple[bytes, list[str]]:
     """-> (MODEL.GR2 bytes, log)"""
     tpl = Template(template_raw, body)
     m = read_mesh(Path(mesh_path), up)
@@ -504,6 +581,12 @@ def fit(template_raw: bytes, mesh_path: Path, up: str = "y", turn: float = 0.0, 
         log.append("weights copied from the template's own mesh")
     else:
         vw = skin(pos, tpl)
+    vw, n = between_legs(pos, vw, tpl)
+    if n:
+        log.append(f"{n} vertices between the legs blended toward the pelvis")
+    if smooth_passes > 0:
+        vw = smooth_weights(pos, vw, m["idx"], smooth_passes)
+        log.append(f"weights smoothed over the mesh ({smooth_passes} passes)")
     verts = [(p, names, ws, n, uv) for p, (names, ws), n, uv in zip(pos, vw, nrm, m["uv"])]
     bones = mw.skeleton_bones(tpl.doc, tpl.model)
     rep = mw.replace_mesh(tpl.doc, tpl.meshes[tpl.body], bones, verts, [(0, 0, len(m["idx"]) // 3)], list(m["idx"]))
@@ -573,6 +656,8 @@ def main(argv=None):
         p.add_argument("--turn", type=float, default=0.0, help="degrees to turn the mesh about the vertical")
         p.add_argument("--no-warp", action="store_true", help="leave the limbs where they are")
         p.add_argument("--body", help="the template mesh to replace (default: the one with most vertices)")
+        p.add_argument("--smooth", type=int, default=4,
+                       help="passes of weight smoothing over the mesh (0: none; default 4)")
         p.add_argument("--texture", type=Path, help="a PNG to use instead of the mesh's embedded image")
         p.add_argument("--texture-size", type=int, help="texture side in pixels (default: the template texture's)")
         p.add_argument("--height", type=float, help="height to scale the mesh to, in model units (default: the template body's, which counts hair, crests and horns)")
@@ -581,7 +666,8 @@ def main(argv=None):
         p.add_argument("--dat")
     a = ap.parse_args(argv)
     kw = dict(up=a.up, turn=a.turn, warp_limbs=not a.no_warp, body=a.body, texture=a.texture,
-              texture_size=a.texture_size, height=a.height, weights=a.weights)
+              texture_size=a.texture_size, height=a.height, weights=a.weights,
+              smooth_passes=a.smooth)
     if a.cmd == "fit":
         from canedit_core import default_vanilla_dat
         z = zipfile.ZipFile(a.dat or default_vanilla_dat())
