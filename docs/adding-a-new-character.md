@@ -274,13 +274,18 @@ walked there too.
    The ghoul came from FLUX.1-schnell (Apache 2.0) on its Hugging Face space. Ask for the template's pose: the fit
    moves limbs onto bones, it does not repose them.
 2. **Mesh.** An image-to-3D model makes a textured mesh. TRELLIS (MIT) gave a clean one with a 1024x1024 texture.
-3. **Decimate** to about a shipped creature's triangle count (most enemies have 710 to 1,030; table in
-   `character-art-guide.md`). In Blender: Decimate modifier, Collapse, Symmetry on X, then export as `.glb`. The
-   ghoul went from 6,970 to 1,100.
+3. **Rebuild** the mesh at about a shipped creature's triangle count, with its texture in a few big pieces and graded
+   to a peer's palette:
+
+       python rebake.py ghoul.glb ghoul_rebaked.gltf --like "Characters/Monsters/Undead/Ghoul Male"
+
+   Generated meshes are cracked shells whose texture lies in crumbs; this remeshes, re-unwraps and re-bakes them
+   (`docs/art-check.md`, "Rebake"). The ghoul was first decimated by hand in Blender from 6,970 triangles to 1,100;
+   that kept the crumbs, and the art check flagged it.
 4. **Fit and build:**
 
        python gr2_fit.py build "Characters/Monsters/Thugs/Thug Boss" "Characters/Monsters/Undead/Grave Ghoul" \
-           ghoul.glb --mod mods/my-mod
+           ghoul_rebaked.gltf --mod mods/my-mod
 
    This scales the mesh to the template's height, moves its arms and legs onto the template's limb bones, skins it to
    the nearest bones, puts its image on the body's texture, and writes the model, sidecar and manifest (see the

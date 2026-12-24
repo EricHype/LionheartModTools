@@ -49,11 +49,30 @@ lineup shows the rest.
 | Question | If no |
 |---|---|
 | 1. At game size, can you tell what it is and which way it faces? | Change the silhouette: a template whose clips fit the creature (`gr2_fit.py build` on a different shipped model), proportions (`reproportion.py`), a weapon or crest. |
-| 2. Does it break into three or four big light and dark masses? | Re-bake the texture into a few big UV islands and simplify it (Blender: Smart UV Project, then bake from the generated mesh). |
-| 3. Are its light and colour in the family of its peers? | Shift its palette toward a peer's, or regenerate the source image with the peers' look in the prompt. |
+| 2. Does it break into three or four big light and dark masses? | Rebuild the mesh and re-bake the texture into a few big UV islands: `rebake.py` (below). |
+| 3. Are its light and colour in the family of its peers? | Grade it to a peer's palette (`rebake.py --like`), or regenerate the source image with the peers' look in the prompt. |
 | 4. Does it look painted like its peers, not scanned? | Regenerate in a painted style, or paint over the re-baked texture. |
 | 5. Is its size right for what it is? | Render Scaling in its MODEL.TXT. |
 | 6. Is it different enough from its peers to be worth adding? | Silhouette first, colour second. |
+
+## Rebake: big islands and a peer's palette
+
+Text-to-3D meshes are cracked shells: patches that touch without sharing edges. Their texture lies in as many crumbs
+as there are patches, and no unwrap can join them (Smart UV Project made the Grave Ghoul's 142 islands into 430).
+`rebake.py` rebuilds the mesh before the fit:
+
+    python rebake.py ghoul.glb ghoul_rebaked.gltf --like "Characters/Monsters/Undead/Ghoul Male"
+    python gr2_fit.py build "Characters/Monsters/Undead/Ghoul Male" "Characters/Monsters/Undead/Grave Ghoul" ghoul_rebaked.gltf --mod mods/my-mod
+
+1. In Blender: voxel-remesh into one watertight surface (`--voxel`, default 0.012 of a 1-unit mesh; raise it if
+   the log reports many pieces), decimate to `--tris` (default 750, the shipped median), cut seams between head,
+   torso, arms and legs, front and back of each (`--arm`, `--head`, `--leg` move the boundaries), unwrap, and
+   bake the old texture onto the new surface.
+2. Grade the baked texture: its lightness at 10/50/90% and its median colourfulness move to the peer's (`--like`)
+   or to four numbers (`--grade`), keeping each pixel's hue. Raw bakes are usually the right hue and too dark
+   and dull, which is what a grade fixes; a wrong hue needs a new source image.
+
+The mesh must be T-posed, as `gr2_fit.py` wants it. Takes about 10 seconds.
 
 ## First use: the Grave Ghoul (2026-12-23)
 
@@ -74,3 +93,10 @@ crouches and attacks on the shipped ghoul clips, and the sword is gone. At game 
 tall against the Ghoul Male's 50 (whose crest adds about 10 units), and the edge count rose to 7 (14% of shipped
 models have that many): the same texture measures, plus height and on-screen spread. The texture is now the main
 problem, as the review said, and some stretched flaps remain at the shoulders and on the rags.
+
+**After fix 2 (`rebake.py --like "Characters/Monsters/Undead/Ghoul Male"`, then the same fit):** at the edge on 1
+measure, height (90% of shipped models have 1 or more). 22 UV islands with 95% of the area in big ones (Ghoul Male
+16, 99%), 750 triangles, and the texture's lightness, spread and colour at the Ghoul Male's (0.25, 0.36, 0.10
+against 0.26, 0.37, 0.11). At game size it reads as a pale, hunched ghoul, a little more olive than the Ghoul Male.
+Stretched vertices in Idle and Attack01 match the Ghoul Male's rate (6% and 7%); in Walk they are 12% against 7%,
+from the loincloth, which sits between the thighs and is weighted to both.
