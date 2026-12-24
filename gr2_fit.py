@@ -12,14 +12,20 @@ What it does, in order:
    embedded as PNG. glTF is Y-up, the game Z-up; `--up z` takes a file exported Z-up. Normals are computed when the
    file has none (TRELLIS writes none).
 2. **Places it**: scaled to the height of the template's body mesh, feet on its ground, centred over the pelvis, and
-   turned to face the way the template does (glTF's front is +Z; `--turn` fixes a mesh that faces elsewhere).
-3. **Warps the limbs onto the bones** (two-legged Biped skeletons with T-posed arms; skipped otherwise, `--no-warp`):
-   arms are moved up or down to the template's arm bones and legs out or in to its leg bones, blended in smoothly
+   turned to face the way the template does (glTF's front is +Z; `--turn` fixes a mesh that faces elsewhere). The
+   body's height counts hair, crests and horns: the Ghoul Male is 107 tall to its crest, its head bone at 85, so
+   give `--height` (96.6 fits a head like the Thug Boss's, 1.132 times the head bone's height).
+3. **Warps the limbs onto the bones** (two-legged Biped skeletons; `--no-warp` skips it): arms are moved up or
+   down to the shoulder and, if the template's arms angle down (A-pose, as the shipped ghouls), swung down about the
+   shoulders to its upper arm-to-hand angle; legs are moved out or in to its leg bones, all blended in smoothly
    from the shoulders and the crotch. A generated figure's limbs rarely sit where the skeleton's do, and a limb
    skinned to a bone it does not surround tears when that bone moves.
-4. **Skins it**: each vertex to the two nearest bone segments on its own side of the body (by the template's
-   L/R names), weights by inverse distance to the 4th power; above the hips no leg bone, well below them only leg
-   bones. Coarse, but it is what every shipped walk cycle needs.
+4. **Skins it**. `--weights bones` (default): each vertex to the two nearest bone segments on its own side of the
+   body (by the template's L/R names), weights by inverse distance to the 4th power; above the hips no leg bone,
+   well below them only leg bones. Coarse, but enough for upright clips like the Thug Boss's. `--weights template`:
+   copy the template artist's weights from its 6 nearest body vertices on the same side, up to four bones a
+   vertex. Use it for a template whose clips bend hard: on the Ghoul Male's crouching clips it cut the vertices
+   on edges stretched past double length from 174 to 101 of 1,358 in the walk (the Ghoul Male's own: 31 of 451).
 5. **Writes it** over the template's body mesh (`gr2_mesh_writer.replace_mesh`) and puts the image, resized to the
    body texture's size, on that texture (`gr2_texture_writer`). The template's other meshes (a weapon, say) stay; a
    mesh cannot be shrunk away (a zero-area mesh made the whole model invisible in game).
@@ -34,8 +40,11 @@ itself (the can) in the enemy editor: **Make a new enemy from this** on the temp
         --mod mods/my-mod
 
 Decimate first: most shipped enemies have 710 to 1,030 triangles (character-art-guide.md); the ghoul was cut from
-6,970 to 1,100 in Blender with a symmetric collapse decimate. The fit itself takes any count. The input should stand like the template: upright, arms out if
-the template's are.
+6,970 to 1,100 in Blender with a symmetric collapse decimate. The fit itself takes any count. The input should
+stand upright with its arms out; the warp brings them down to an A-posed template's.
+
+    python gr2_fit.py build "Characters/Monsters/Undead/Ghoul Male" "Characters/Monsters/Undead/Grave Ghoul" \
+        ghoul.glb --mod mods/my-mod --height 96.6 --weights template
 """
 from __future__ import annotations
 
@@ -221,13 +230,14 @@ def smooth(a: float, b: float, x: float) -> float:
     return t * t * (3 - 2 * t)
 
 
-def place(pos, tpl: Template, turn: float = 0.0):
-    """Scale to the body's height, feet on its ground, centred over the pelvis, facing the template's way."""
+def place(pos, tpl: Template, turn: float = 0.0, height: float | None = None):
+    """Scale to the body's height (or `height`), feet on its ground, centred over the pelvis, facing the template's
+    way."""
     lo = [min(p[k] for p in pos) for k in range(3)]
     hi = [max(p[k] for p in pos) for k in range(3)]
     if hi[2] - lo[2] <= 0:
         raise ValueError("the mesh has no height")
-    s = (tpl.hi[2] - tpl.lo[2]) / (hi[2] - lo[2])
+    s = (height or (tpl.hi[2] - tpl.lo[2])) / (hi[2] - lo[2])
     a = math.radians(turn) + (0.0 if tpl.faces_minus_y else math.pi)
     ca, sa = math.cos(a), math.sin(a)
     cx, cy = (tpl.bone("Bip01 Pelvis") or ((tpl.lo[0] + tpl.hi[0]) / 2, (tpl.lo[1] + tpl.hi[1]) / 2))[:2]
@@ -266,18 +276,39 @@ def warp(pos, tpl: Template) -> tuple[list, list[str]]:
     ua, hand = W("Bip01 L UpperArm"), W("Bip01 L Hand")
     span = math.dist(ua, hand)
     waist = (W("Bip01 Pelvis")[2] + 5 * height / 94, W("Bip01 Spine1")[2])
-    if abs(hand[2] - ua[2]) > 0.2 * span:
-        log.append("no arm warp: the template's arms are not out to the sides")
+    band = [p for p in pos if 0.45 * half < abs(p[0] - px) < 0.75 * half and p[2] > waist[0]]
+    if not band:
+        log.append("no arm warp: no arms found out to the sides")
     else:
-        band = [p for p in pos if 0.45 * half < abs(p[0] - px) < 0.75 * half and p[2] > waist[0]]
-        if not band:
-            log.append("no arm warp: no arms found out to the sides")
-        else:
-            dz, dy = ua[2] - _mean(p[2] for p in band), ua[1] - _mean(p[1] for p in band)
-            shoulder = abs(ua[0] - px)
-            out = [(x, y + a * dy, z + a * dz) for (x, y, z) in out
-                   for a in [smooth(shoulder, 2 * shoulder, abs(x - px)) * smooth(waist[0], waist[1], z)]]
-            log.append(f"arms moved {dz:+.1f} up, {dy:+.1f} forward-back onto the arm bones")
+        # lift the mesh's arms to the shoulder; this is all a T-posed template needs
+        dz, dy = ua[2] - _mean(p[2] for p in band), ua[1] - _mean(p[1] for p in band)
+        shoulder = abs(ua[0] - px)
+        out = [(x, y + a * dy, z + a * dz) for (x, y, z) in out
+               for a in [smooth(shoulder, 2 * shoulder, abs(x - px)) * smooth(waist[0], waist[1], z)]]
+        log.append(f"arms moved {dz:+.1f} up, {dy:+.1f} forward-back onto the arm bones")
+        if abs(hand[2] - ua[2]) > 0.2 * span:
+            # an A-posed template (arms angled down, as the shipped ghouls): swing the arms down about the shoulder
+            # to the upper arm-to-hand angle, in the front view. Measured on the mesh's arms as they now stand.
+            want = math.atan2(hand[2] - ua[2], abs(hand[0] - px) - shoulder)
+            inner = [p for p in out if 0.45 * half < abs(p[0] - px) < 0.6 * half and p[2] > waist[0]]
+            outer = [p for p in out if 0.6 * half < abs(p[0] - px) < 0.75 * half and p[2] > waist[0]]
+            have = 0.0
+            if inner and outer:
+                have = math.atan2(_mean(p[2] for p in outer) - _mean(p[2] for p in inner),
+                                  _mean(abs(p[0] - px) for p in outer) - _mean(abs(p[0] - px) for p in inner))
+            turn = want - have
+            res = []
+            for x, y, z in out:
+                r, h = abs(x - px) - shoulder, z - ua[2]
+                a = turn * smooth(0.0, shoulder, r) * smooth(waist[0], waist[1], z) if r > 0 else 0.0
+                if a:
+                    r, h = r * math.cos(a) - h * math.sin(a), r * math.sin(a) + h * math.cos(a)
+                    x = px + math.copysign(shoulder + r, x - px)
+                    z = ua[2] + h
+                res.append((x, y, z))
+            out = res
+            log.append(f"arms swung {math.degrees(turn):+.0f} degrees about the shoulders to the template's "
+                       f"{math.degrees(want):+.0f}")
     # legs: the skeleton's leg line (hip, knee, ankle) against the mesh's, measured on the left
     hip, knee, ankle = W("Bip01 L Thigh"), W("Bip01 L Calf"), W("Bip01 L Foot")
     line = sorted([(ankle[2], abs(ankle[0] - px)), (knee[2], abs(knee[0] - px)), (hip[2], abs(hip[0] - px))])
@@ -368,6 +399,50 @@ def skin(pos, tpl: Template) -> list[tuple[list[str], list[float]]]:
     return out
 
 
+def template_weights(tpl: Template) -> list[tuple[tuple, dict]]:
+    """The template body's own skin: [(bind-pose position, {bone name: weight})] for each vertex."""
+    mesh = tpl.meshes[tpl.body]
+    names = [field(r, "BoneName").value for r in
+             _group_repeated_records(field(mesh, "BoneBindings").value, ["BoneName"])]
+    out = []
+    for v in field(field(mesh, "PrimaryVertexData").value, "Vertices").value:
+        p = tuple(flat(field(v, "Position")))
+        wf, jf = field(v, "BoneWeights"), field(v, "BoneIndices")
+        if wf is None or jf is None:
+            out.append((p, {names[0]: 1.0}))
+            continue
+        ws = {}
+        for w, j in zip(flat(wf), flat(jf)):
+            if w:
+                ws[names[int(j)]] = ws.get(names[int(j)], 0.0) + w / 255
+        out.append((p, ws))
+    return out
+
+
+def transfer(pos, tpl: Template, k: int = 6) -> list[tuple[list[str], list[float]]]:
+    """Skin by copying the template artist's weights: each vertex takes the inverse-distance blend of the weights
+    of its k nearest template vertices on the same side (the middle strip may use both), keeping the four
+    strongest bones. Needs the mesh placed and warped onto the template first."""
+    src = template_weights(tpl)
+    height = tpl.hi[2] - tpl.lo[2]
+    px = (tpl.bone("Bip01 Pelvis") or (0.0,))[0]
+    mid = 0.016 * height
+    side = [0 if abs(p[0] - px) <= mid else (1 if p[0] > px else -1) for p, _ in src]
+    out = []
+    for p in pos:
+        s = 0 if abs(p[0] - px) <= mid else (1 if p[0] > px else -1)
+        near = sorted((math.dist(p, q), i) for i, (q, _) in enumerate(src) if s == 0 or side[i] in (0, s))[:k]
+        acc = {}
+        for d, i in near:
+            w = 1.0 / max(d, 0.005 * height) ** 2
+            for b, bw in src[i][1].items():
+                acc[b] = acc.get(b, 0.0) + w * bw
+        best = sorted(acc.items(), key=lambda kv: -kv[1])[:4]
+        t = sum(w for _, w in best)
+        out.append(([b for b, _ in best], [w / t for _, w in best]))
+    return out
+
+
 # ---------------------------------------------------------------------------
 # texture
 # ---------------------------------------------------------------------------
@@ -412,19 +487,24 @@ def _texture(doc: mw.Gr2Doc, index: int, png: bytes, size: int | None) -> dict:
 # ---------------------------------------------------------------------------
 
 def fit(template_raw: bytes, mesh_path: Path, up: str = "y", turn: float = 0.0, warp_limbs: bool = True,
-        body: str | None = None, texture: Path | None = None, texture_size: int | None = None) -> tuple[bytes, list[str]]:
+        body: str | None = None, texture: Path | None = None, texture_size: int | None = None,
+        height: float | None = None, weights: str = "bones") -> tuple[bytes, list[str]]:
     """-> (MODEL.GR2 bytes, log)"""
     tpl = Template(template_raw, body)
     m = read_mesh(Path(mesh_path), up)
-    pos, s = place(m["pos"], tpl, turn)
+    pos, s = place(m["pos"], tpl, turn, height)
     nrm = _turn_normals(m["nrm"], tpl, turn)
-    log = [f"{len(m['idx']) // 3} triangles, {len(pos)} vertices, scaled x{s:.3g} to {tpl.hi[2] - tpl.lo[2]:.1f} tall "
+    log = [f"{len(m['idx']) // 3} triangles, {len(pos)} vertices, scaled x{s:.3g} to {height or tpl.hi[2] - tpl.lo[2]:.1f} tall "
            f"onto {tpl.body!r}"]
     if warp_limbs:
         pos, wl = warp(pos, tpl)
         log += wl
-    weights = skin(pos, tpl)
-    verts = [(p, names, ws, n, uv) for p, (names, ws), n, uv in zip(pos, weights, nrm, m["uv"])]
+    if weights == "template":
+        vw = transfer(pos, tpl)
+        log.append("weights copied from the template's own mesh")
+    else:
+        vw = skin(pos, tpl)
+    verts = [(p, names, ws, n, uv) for p, (names, ws), n, uv in zip(pos, vw, nrm, m["uv"])]
     bones = mw.skeleton_bones(tpl.doc, tpl.model)
     rep = mw.replace_mesh(tpl.doc, tpl.meshes[tpl.body], bones, verts, [(0, 0, len(m["idx"]) // 3)], list(m["idx"]))
     log.append(f"skinned to {rep['bones']} bones")
@@ -495,10 +575,13 @@ def main(argv=None):
         p.add_argument("--body", help="the template mesh to replace (default: the one with most vertices)")
         p.add_argument("--texture", type=Path, help="a PNG to use instead of the mesh's embedded image")
         p.add_argument("--texture-size", type=int, help="texture side in pixels (default: the template texture's)")
+        p.add_argument("--height", type=float, help="height to scale the mesh to, in model units (default: the template body's, which counts hair, crests and horns)")
+        p.add_argument("--weights", choices=("bones", "template"), default="bones",
+                       help="bones: the two nearest bones; template: copy the template mesh's own weights")
         p.add_argument("--dat")
     a = ap.parse_args(argv)
     kw = dict(up=a.up, turn=a.turn, warp_limbs=not a.no_warp, body=a.body, texture=a.texture,
-              texture_size=a.texture_size)
+              texture_size=a.texture_size, height=a.height, weights=a.weights)
     if a.cmd == "fit":
         from canedit_core import default_vanilla_dat
         z = zipfile.ZipFile(a.dat or default_vanilla_dat())

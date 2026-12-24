@@ -68,3 +68,9 @@ and the Thug Boss it was fitted to.
   undead; (4) mostly yes; (5) yes, 60 px against 50 to 66; (6) yes, a skeletal ghoul is new.
 - Changes, in order: fit it to the Ghoul Male (a 50-bone Biped with one mesh, no sword, and ghoul clips) instead
   of the Thug Boss; then re-bake the texture into big pieces and lighten it toward the peers' pale flesh.
+
+**After fix 1 (refit to the Ghoul Male, `--height 96.6 --weights template`):** the silhouette question now passes. It
+crouches and attacks on the shipped ghoul clips, and the sword is gone. At game size it reads as a dark lump, 42 px
+tall against the Ghoul Male's 50 (whose crest adds about 10 units), and the edge count rose to 7 (14% of shipped
+models have that many): the same texture measures, plus height and on-screen spread. The texture is now the main
+problem, as the review said, and some stretched flaps remain at the shoulders and on the rags.

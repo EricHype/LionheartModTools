@@ -36,6 +36,7 @@ from gr2_to_gltf import _group_repeated_records, field, flat  # noqa: E402
 DAT = default_vanilla_dat()
 THUG = "Characters/Monsters/Thugs/Thug Boss"
 THUG_GR2 = "Resources/Models3D/Enemies/Barcelona/Thugs/Models/Thug Boss/Thug Boss.MODEL.GR2"
+GHOUL_GR2 = "Resources/Models3D/Enemies/Ghoul Male/GoulMale.MODEL.gr2"
 
 
 def body(raw: bytes, name="Sizeman"):
@@ -131,6 +132,32 @@ class FitTest(unittest.TestCase):
         self.assertTrue(any(l.startswith("arms moved") for l in log), log)
         worst = max(max(abs(a - b) for a, b in zip(p, q)) for (p, _), (q, _) in zip(self.verts, body(out)[0]))
         self.assertLess(worst, 6.0)
+
+    def test_template_weights_on_itself_are_the_artists(self):
+        """Copying the template's own weights onto its own mesh gives back the artist's main bones."""
+        out, log = fit.fit(self.raw, self.zup, up="z", warp_limbs=False, weights="template")
+        self.assertIn("weights copied from the template's own mesh", log)
+        new = body(out)[0]
+        same = sum(a == b for (_, a), (_, b) in zip(self.verts, new))
+        self.assertGreater(same / len(new), 0.95, f"{same} of {len(new)} on the artist's main bone")
+
+    def test_height(self):
+        out, log = fit.fit(self.raw, self.zup, up="z", warp_limbs=False, height=60.0)
+        zs = [p[2] for p, _ in body(out)[0]]
+        self.assertAlmostEqual(max(zs) - min(zs), 60.0, places=3)
+
+    def test_a_posed_template_swings_the_arms_down(self):
+        """The Ghoul Male stands with its arms angled down; the T-posed Thug's hands must come down to its hands."""
+        with zipfile.ZipFile(DAT) as z:
+            ghoul = z.read(GHOUL_GR2)
+        tpl = fit.Template(ghoul)
+        out, log = fit.fit(ghoul, self.zup, up="z", weights="template")
+        self.assertTrue(any(l.startswith("arms swung") for l in log), log)
+        hand = tpl.bone("Bip01 L Hand")
+        px = tpl.bone("Bip01 Pelvis")[0]
+        tips = [p for p, _ in body(out, "ghoul_male")[0] if abs(p[0] - px) > abs(hand[0] - px)]
+        self.assertTrue(tips)
+        self.assertLess(max(p[2] for p in tips), tpl.bone("Bip01 L UpperArm")[2])   # every arm-tip below the shoulder
 
     def test_build_lays_out_a_creature(self):
         mod = self.dir / "mod"
