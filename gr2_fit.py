@@ -16,8 +16,9 @@ What it does, in order:
    body's height counts hair, crests and horns: the Ghoul Male is 107 tall to its crest, its head bone at 85, so
    give `--height` (96.6 fits a head like the Thug Boss's, 1.132 times the head bone's height).
 3. **Warps the limbs onto the bones** (two-legged Biped skeletons; `--no-warp` skips it): arms are moved up or
-   down to the shoulder and, if the template's arms angle down (A-pose, as the shipped ghouls), swung down about the
-   shoulders to its upper arm-to-hand angle; legs are moved out or in to its leg bones, all blended in smoothly
+   down to the shoulder, each slice of forearm and hand centred on the arm line (a generated hand reaching ahead
+   of its wrist bone turns about a pivot behind it and looks broken), and, if the template's arms angle down
+   (A-pose, as the shipped ghouls), swung down about the shoulders to its upper arm-to-hand angle; legs are moved out or in to its leg bones, all blended in smoothly
    from the shoulders and the crotch. A generated figure's limbs rarely sit where the skeleton's do, and a limb
    skinned to a bone it does not surround tears when that bone moves.
 4. **Skins it**. `--weights bones` (default): each vertex to the two nearest bone segments on its own side of the
@@ -263,6 +264,63 @@ def _mean(xs):
     return sum(xs) / len(xs) if xs else None
 
 
+def _centre_arms(pos, tpl: Template, px: float, shoulder: float, waist: float, a_posed: bool):
+    """Centre each slice of the (still outstretched) arms on the template's arm line. A generated arm often curves
+    forward from the elbow, the hand reaching ahead: the Grave Ghoul's hands sat 5 units in front of the hand bone,
+    so they swung about a wrist behind them and looked broken whenever the hand bone turned. Slices are 3% of the
+    height wide, measured from the shoulder; the shift blends in from 10% to 40% of the way to the hand, so the
+    shoulder stays joined to the body. The target line runs from the upper arm bone to the hand bone (level, for
+    an A-posed template, whose angle the swing that follows supplies). -> (positions, largest shift)."""
+    W = tpl.bone
+    height = tpl.hi[2] - tpl.lo[2]
+    step = 0.03 * height
+    out, worst = list(pos), 0.0
+    for sign in (1, -1):
+        ua = W("Bip01 L UpperArm") if (W("Bip01 L UpperArm")[0] - px) * sign > 0 else W("Bip01 R UpperArm")
+        hand = W("Bip01 L Hand") if (W("Bip01 L Hand")[0] - px) * sign > 0 else W("Bip01 R Hand")
+        if ua is None or hand is None:
+            continue
+        reach = abs(hand[0] - px) - shoulder
+        if a_posed or reach <= 0:
+            reach = math.dist(ua, hand)
+            dz_dr = 0.0
+        else:
+            dz_dr = (hand[2] - ua[2]) / reach
+        dy_dr = (hand[1] - ua[1]) / reach if not a_posed else 0.0
+        arm = [i for i, (x, y, z) in enumerate(pos) if (x - px) * sign > shoulder and z > waist]
+        if not arm:
+            continue
+        bins: dict = {}
+        for i in arm:
+            x, y, z = pos[i]
+            r = abs(x - px) - shoulder
+            bins.setdefault(int(r // step), []).append((y - (ua[1] + dy_dr * r), z - (ua[2] + dz_dr * r)))
+        keys = sorted(bins)
+        cen = {k: (_mean(o[0] for o in bins[k]), _mean(o[1] for o in bins[k])) for k in keys}
+        sm = {}                                     # each slice's centre averaged with its neighbours'
+        for k in keys:
+            near = [cen[j] for j in (k - 1, k, k + 1) if j in cen]
+            sm[k] = (_mean(c[0] for c in near), _mean(c[1] for c in near))
+
+        def at(r):
+            f = r / step - 0.5
+            k0 = max((k for k in keys if k <= f), default=keys[0])
+            k1 = min((k for k in keys if k > f), default=keys[-1])
+            if k1 == k0:
+                return sm[k0]
+            t = (f - k0) / (k1 - k0)
+            return tuple(sm[k0][j] + (sm[k1][j] - sm[k0][j]) * t for j in (0, 1))
+        for i in arm:
+            x, y, z = pos[i]
+            r = abs(x - px) - shoulder
+            a = smooth(0.1 * reach, 0.4 * reach, r)
+            if a:
+                oy, oz = at(r)
+                out[i] = (x, y - a * oy, z - a * oz)
+                worst = max(worst, a * math.hypot(oy, oz))
+    return out, worst
+
+
 def warp(pos, tpl: Template) -> tuple[list, list[str]]:
     """Move arms and legs onto the template's limb bones. Biped names only; returns (positions, log)."""
     log = []
@@ -290,7 +348,11 @@ def warp(pos, tpl: Template) -> tuple[list, list[str]]:
         out = [(x, y + a * dy, z + a * dz) for (x, y, z) in out
                for a in [smooth(shoulder, 2 * shoulder, abs(x - px)) * smooth(waist[0], waist[1], z)]]
         log.append(f"arms moved {dz:+.1f} up, {dy:+.1f} forward-back onto the arm bones")
-        if abs(hand[2] - ua[2]) > 0.2 * span:
+        a_posed = abs(hand[2] - ua[2]) > 0.2 * span
+        out, worst = _centre_arms(out, tpl, px, shoulder, waist[0], a_posed)
+        if worst > 0.01 * height:
+            log.append(f"forearms and hands centred on the arm bones (moved up to {worst:.1f})")
+        if a_posed:
             # an A-posed template (arms angled down, as the shipped ghouls): swing the arms down about the shoulder
             # to the upper arm-to-hand angle, in the front view. Measured on the mesh's arms as they now stand.
             want = math.atan2(hand[2] - ua[2], abs(hand[0] - px) - shoulder)

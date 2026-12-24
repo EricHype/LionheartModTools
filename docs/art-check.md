@@ -108,3 +108,9 @@ the pelvis (it turned with the hips and stuck out behind like a tail) and blendi
 sits 6 units in front of the thighs, so the boundary landed on single short edges and stretched them 12 times).
 Smoothing the weights over the mesh did most of the work. At the edge on 2 measures now (78% of shipped models
 have that many): height, 41 px, and on-screen lightness, 0.17, just past the light side.
+
+**After fix 4 (wrists):** the user saw the wrists look off in the clips. The generated arm curved forward from the
+elbow, its hand 5 units in front of the hand bone (the Ghoul Male's sits within 2), so the hand swung about a wrist
+behind it. gr2_fit's warp now centres each slice of the outstretched forearm and hand on the arm line before the
+A-pose swing; the hand sits 0.9 units off it, and the hands hang straight from the forearms in the walk. What is
+left is shape: the generated hands are short red mittens where the Ghoul Male has long claws.

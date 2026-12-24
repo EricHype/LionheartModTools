@@ -141,6 +141,25 @@ class FitTest(unittest.TestCase):
         same = sum(a == b for (_, a), (_, b) in zip(self.verts, new))
         self.assertGreater(same / len(new), 0.95, f"{same} of {len(new)} on the artist's main bone")
 
+    def test_arms_bent_forward_are_centred_on_the_bones(self):
+        """The Thug's own arms with forearms and hands pushed 6 units forward (as a generated arm reaching ahead)
+        come back onto the arm line, and the upper arms by the shoulder are left alone."""
+        tpl = fit.Template(self.raw)
+        px = tpl.bone("Bip01 Pelvis")[0]
+        shoulder = abs(tpl.bone("Bip01 L UpperArm")[0] - px)
+        reach = abs(tpl.bone("Bip01 L Hand")[0] - px) - shoulder
+        waist = tpl.bone("Bip01 Pelvis")[2] + 5
+        pos = [p for p, _ in self.verts]
+        far = [i for i, p in enumerate(pos) if abs(p[0] - px) - shoulder > 0.6 * reach and p[2] > waist]
+        near = [i for i, p in enumerate(pos) if 0 < abs(p[0] - px) - shoulder < 0.05 * reach and p[2] > waist]
+        self.assertTrue(far and near)
+        bent = [(x, y - 6.0, z) if i in far else (x, y, z) for i, (x, y, z) in enumerate(pos)]
+        out, worst = fit._centre_arms(bent, tpl, px, shoulder, waist, a_posed=False)
+        mean_y = lambda ps, ix: sum(ps[i][1] for i in ix) / len(ix)  # noqa: E731
+        self.assertLess(abs(mean_y(out, far) - mean_y(pos, far)), 1.5)
+        self.assertGreater(worst, 4.0)
+        self.assertEqual([out[i] for i in near], [bent[i] for i in near])
+
     def test_smoothing_spreads_a_hard_boundary(self):
         """A strip whose left half is all bone A and right half all bone B: smoothing grades the seam over a few
         edges, leaves the far ends alone, and keeps every vertex's weights summing to 1."""
