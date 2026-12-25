@@ -7,9 +7,9 @@ mesh (longer arms, a tail, a second pair of arms) and check the route. The last 
 `data.dat.vanilla.bak` and skip without it: the Thug Boss's own body must fit the Thug Boss, and the same body with
 arms half as long again must ask for the arms to be reproportioned.
 
-Validated against the game data 2026-12-25 (docs/route-check.md): 168 of 171 shipped models checked give a shipped
-fit with every shipped skeleton to choose from (the other 3 have antlers, a staff or a part the tool cannot place); a
-tail, a second pair of arms and the dragon give a new skeleton; the generated grave ghoul fits shipped humanoids.
+Validated against the game data 2026-12-25 (docs/route-check.md): 185 of the 189 shipped models give a shipped fit
+with every shipped skeleton to choose from (the other 4 have antlers, horns, a staff or a part the tool cannot place);
+a tail, a second pair of arms and the dragon give a new skeleton; the generated grave ghoul fits shipped humanoids.
 """
 from __future__ import annotations
 

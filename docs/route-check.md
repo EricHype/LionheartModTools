@@ -53,9 +53,9 @@ Only the body-plan score poses the mesh (and keeps whichever of posed and unpose
 ## What it cannot see
 
 - **What a limb is for.** A robe, a sleeve, a horn or a held staff can read as a limb no bones reach. Against their own
-  skeletons, 7 of the 171 shipped models checked do: the Deer (antlers), the Ogre strong (horns), the Grand Inquisitor (his staff),
-  the Assasin Master (something 0.27 heights long beside the right arm, a blade or a cloak flap) and the three War
-  Golems (something 0.36 long by the right leg). The report names the bones the limb runs nearest, and says "an extra
+  skeletons, 8 of the 189 shipped models do: the Deer (antlers), the Ogre strong and the Demonic Spirit (horns), the
+  Grand Inquisitor (his staff), the Assasin Master (something 0.27 heights long beside the right arm, a blade or a
+  cloak flap) and the three War Golems (something 0.36 long by the right leg). The report names the bones the limb runs nearest, and says "an extra
   limb, or a robe, sleeve, horn or held item": look at the lineup. Tips near the length limits come and go with the
   voxel size (the War Golems passed at a slightly different one), so treat one such limb as a question, not a verdict.
 - **Legs under cloth.** On a two-legged skeleton, legs are compared only if they part at 75% of the hip height or
@@ -68,19 +68,17 @@ Only the body-plan score poses the mesh (and keeps whichever of posed and unpose
 
 ## Checked against
 
-- 171 of the 189 shipped models, with every shipped skeleton to choose from (2026-12-25; the run was stopped for low
-  memory before the last 18, which are NPCs from Order of Saladin to the player models and the spirits): 168 a shipped
-  fit, and 3 a new skeleton (the Deer, the Grand Inquisitor, the Assasin Master). The Ogre strong and the War Golems,
-  their own skeleton ruled out by the limb above, fit a sibling's (the Ogre variant, the Barkeep). 152 named their own
-  skeleton; the rest named one with the same limbs and lengths within the band. An earlier run of all 189, before the
-  last voxel-size fix, gave 184 and the same kind of exceptions.
-- The same 171 with their own skeleton taken away (what a new mesh faces): 133 a shipped fit, 15 reproportion, 23 a new
-  skeleton. The 23 are creatures nothing else shipped is shaped like: both dragons (wings), the chickens, Demon Aka
+- All 189 shipped models, with every shipped skeleton to choose from (2026-12-25): 185 a shipped fit, and 4 a new
+  skeleton (the Deer, the Demonic Spirit, the Grand Inquisitor, the Assasin Master). The Ogre strong and the War Golems,
+  their own skeleton ruled out by the limb above, fit a sibling's (the Ogre variant, the Barkeep). 170 named their own
+  skeleton; the rest named one with the same limbs and lengths within the band.
+- The same 189 with their own skeleton taken away (what a new mesh faces): 149 a shipped fit, 16 reproportion, 24 a new
+  skeleton. The 24 are creatures nothing else shipped is shaped like: both dragons (wings), the chickens, Demon Aka
   Mana (wings), the wererats (a tail, on a man), the Efreet and the Genie (no legs, a tail of smoke), the two Desert
-  Beasts, the Soul Reavers, the Vodyanoi (a frog), the wolves, the Deer and the Grand Inquisitor. The Vodyanoi and
+  Beasts, the Soul Reavers, the Vodyanoi (a frog), the wolves, the Deer, the Demonic Spirit and the Grand Inquisitor. The Vodyanoi and
   the wolves first came out as reproportioning the Bear (the Vodyanoi with its head x0.12), on body-plan scores of 0.74
-  and 0.76; lengths may now excuse a body-plan score only up to 0.6. These counts apply that rule and the head rule
-  below to the run's stored results; the models were not run again.
+  and 0.76; lengths may now excuse a body-plan score only up to 0.6. The first 171 models ran before that rule and the head
+  rule below; their counts apply both rules to the stored results, and the last 18 ran with them.
 - Many reproportion answers in that run rested on one big factor on the head (x0.35 to x3.7) on body plans that match
   well (0.01 to 0.18): a head is short and measures roughly, and `reproportion.py` cannot change a head's size anyway,
   only the neck's length. A head's factor is now shown but never flagged; recounted from the stored results that turns
