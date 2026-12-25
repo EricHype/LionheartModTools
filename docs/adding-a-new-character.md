@@ -282,7 +282,15 @@ walked there too.
    Generated meshes are cracked shells whose texture lies in crumbs; this remeshes, re-unwraps and re-bakes them
    (`docs/art-check.md`, "Rebake"). The ghoul was first decimated by hand in Blender from 6,970 triangles to 1,100;
    that kept the crumbs, and the art check flagged it.
-4. **Fit and build:**
+4. **Route.** Check which skeleton can carry it before fitting:
+
+       python routecheck.py check ghoul_rebaked.gltf
+
+   It answers shipped fit (go on to step 5 with the skeleton it names), reproportion (Recipe D with the `--scale`
+   arguments it prints, then step 5 onto the new model), or new skeleton (Recipe F): a limb no shipped bones reach, such
+   as wings, a tail or a second pair of arms. `docs/route-check.md` says how it decides and what it cannot see. The
+   ghoul reads as a shipped fit on the shipped humanoids.
+5. **Fit and build:**
 
        python gr2_fit.py build "Characters/Monsters/Thugs/Thug Boss" "Characters/Monsters/Undead/Grave Ghoul" \
            ghoul_rebaked.gltf --mod mods/my-mod
@@ -292,7 +300,7 @@ walked there too.
    `gr2_fit.py` docstring for each step). The template's other meshes stay: the ghoul carries the Thug Boss's sword.
    `gr2_fit.py fit` writes just the `.MODEL.GR2`, to look at in Blender first (`gr2_to_gltf.py` with the template's
    clips).
-5. **Creature.** In the enemy editor, **Make a new enemy from this** on a creature using the template, set its model to
+6. **Creature.** In the enemy editor, **Make a new enemy from this** on a creature using the template, set its model to
    the new path, and **Spawn it in the game** to summon it from Raymundo.
 
 Limits:

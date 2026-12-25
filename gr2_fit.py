@@ -321,8 +321,9 @@ def _centre_arms(pos, tpl: Template, px: float, shoulder: float, waist: float, a
     return out, worst
 
 
-def warp(pos, tpl: Template) -> tuple[list, list[str]]:
-    """Move arms and legs onto the template's limb bones. Biped names only; returns (positions, log)."""
+def warp(pos, tpl: Template, centre: bool = True) -> tuple[list, list[str]]:
+    """Move arms and legs onto the template's limb bones. Biped names only; returns (positions, log). centre=False
+    leaves the forearms and hands where they are (routecheck.py poses a mesh without reshaping it)."""
     log = []
     need = ["Bip01 Pelvis", "Bip01 Spine1", "Bip01 L UpperArm", "Bip01 L Hand", "Bip01 L Thigh", "Bip01 L Calf",
             "Bip01 L Foot"]
@@ -349,7 +350,7 @@ def warp(pos, tpl: Template) -> tuple[list, list[str]]:
                for a in [smooth(shoulder, 2 * shoulder, abs(x - px)) * smooth(waist[0], waist[1], z)]]
         log.append(f"arms moved {dz:+.1f} up, {dy:+.1f} forward-back onto the arm bones")
         a_posed = abs(hand[2] - ua[2]) > 0.2 * span
-        out, worst = _centre_arms(out, tpl, px, shoulder, waist[0], a_posed)
+        out, worst = _centre_arms(out, tpl, px, shoulder, waist[0], a_posed) if centre else (out, 0.0)
         if worst > 0.01 * height:
             log.append(f"forearms and hands centred on the arm bones (moved up to {worst:.1f})")
         if a_posed:
