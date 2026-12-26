@@ -104,6 +104,34 @@ Press **Make a new enemy from this...** and give it a name. The copy gets its ow
 from the start, so changing it never changes the original. A new creature isn't in the
 game until something spawns it.
 
+## Importing a model
+
+Press **Import a model...** at the top to bring in a model made elsewhere (generated, downloaded or made in
+Blender), as a `.glb` or `.gltf` file:
+
+1. Choose the file, say which way is up (Blender's usual glTF export is Y up), and name it. Press **Check it**.
+2. The editor compares its shape with every shipped skeleton (`routecheck.py`) and says what it will do:
+   - **fit:** it goes onto the skeleton of the creature it suits and moves with that creature's animations;
+   - **stretched:** the same, after making some parts of that skeleton longer or shorter;
+   - **new bones:** it has limbs no shipped skeleton has, such as a tail. Bones are added for them, and they sway in
+     every animation;
+   - **its own skeleton:** a file with a skeleton and animations is built as it is, on a creature whose animation
+     names it shares, which supplies when each strike lands.
+
+   It suggests a creature that some enemy already uses, so the result can be worn. **Build it on** picks another,
+   and **Size** scales it against that creature (1 is as tall). **Details** shows the full shape report.
+3. Press **Build it into my mod**. It takes up to two minutes.
+4. The editor lists the creatures that can wear it: every animation and bone they use is on it. Pick one and press
+   **Make a new enemy from it**. You get a copy of that creature, with its own stats, wearing the new model.
+
+Proven in game 2026-12-26: the generated grave ghoul, imported this way, went onto the Lava Troll; a new enemy made
+from the Lava Troll wearing it was summoned from the test menu and killed the player with the troll's fire attacks
+(12, 6, 7, 9), drawn as the ghoul inside the troll's smoke.
+
+The model is saved under `Characters/Monsters/Imported/<name>`. A model with new bones or a stretched skeleton also
+leaves a `<name> Rig` beside it, which the model list hides. The command-line tools behind it are in
+`docs/adding-a-new-character.md` (Recipes F and G).
+
 ## Where it appears
 
 Beside the preview, **Where it appears** lists:

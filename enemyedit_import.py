@@ -1,0 +1,239 @@
+"""Import a model into the enemy editor: the logic behind its "Import a model..." wizard, with no Qt.
+
+    plan = analyse(lib, Path("ghoul.glb"))          # which route, onto which shipped creature
+    log = build(plan, "Grave Ghoul", mod, vanilla)   # writes the model into the mod
+    compatible(lib, plan.new_ref, entries)           # creatures that can wear it
+
+A mesh comes in one of two kinds:
+
+* **A plain mesh** (no bones, or bones that are ignored): the route check (routecheck.py) picks the shipped creature
+  to build on and the route. `fit` puts it on that creature's skeleton (gr2_fit.py); `reproportion` stretches the
+  skeleton first (reproportion.py, written as "<name> Rig"); `new skeleton` adds bones for the limbs no shipped bones
+  reach (gr2_extend.py, also via "<name> Rig"). The editor hides a "<name> Rig" beside its "<name>".
+* **A rigged and animated glTF** (a skin and animations): it brings its own skeleton and motion, as Recipe F's
+  gr2_rig_writer.py takes it. The creature it is built on supplies the file layout and its clips' names and timing,
+  so it must be one whose every clip name is among the glTF's animations.
+
+Every build writes only into the mod, and lists what it wrote in mod.json.
+"""
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass, field
+from pathlib import Path
+
+import enemyedit_core as core
+import gr2_fit as fit
+from gltf_to_gr2 import read_gltf_or_glb
+from canedit_core import default_vanilla_dat
+from icontool import Library
+
+ROOT = "Characters/Monsters/Imported"
+NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9 '\-_,.()]*$")
+
+ROUTE_WORDS = {
+    "fit": "It fits the skeleton of {t}: it will move with that creature's own animations.",
+    "reproportion": "It fits the skeleton of {t} once some parts are made longer or shorter ({s}); the editor makes "
+                    "that stretched skeleton first, then fits the model to it.",
+    "new skeleton": "Some of its limbs have no bones on any shipped creature ({n} of them). The editor adds bones for "
+                    "them to {t}'s skeleton and fits the model; the new bones sway in every animation.",
+    "near fit": "Its shape matches no shipped skeleton well (the nearest is {t}). It can still be fitted to that "
+                "skeleton, but expect the animations to look off: check them in the preview.",
+    "rigged": "It brings its own skeleton and animations. It is built on {t}, which supplies the animation names "
+              "and when each strike lands.",
+}
+
+
+class ImportError_(ValueError):
+    """A problem to show the user as it is."""
+
+
+@dataclass
+class Plan:
+    mesh: Path
+    route: str                                   # fit, reproportion, new skeleton, near fit, rigged
+    template: str                                # Characters/... the model is built on
+    templates: list[str] = field(default_factory=list)      # other creatures it could be built on
+    scale: list[tuple[str, float]] = field(default_factory=list)
+    extra: int = 0                               # limbs no shipped bones reach
+    up: str = "y"
+    report: str = ""                             # the route check's report, for "Details"
+    animations: list[str] = field(default_factory=list)     # a rigged glTF's animation names
+    same: list[str] = field(default_factory=list)           # models on the chosen skeleton: the route holds on these
+    new_ref: str = ""                            # set by build
+
+    def words(self) -> str:
+        t = self.template.rsplit("/", 1)[-1]
+        s = ", ".join(f"{g.replace('Bip01 ', '').replace('? ', 'both ')} x{f:g}" for g, f in self.scale)
+        return ROUTE_WORDS[self.route].format(t=t, s=s, n=self.extra)
+
+
+# ---------------------------------------------------------------------------
+# analyse
+# ---------------------------------------------------------------------------
+
+def is_rigged(path: Path) -> bool:
+    gltf, _ = read_gltf_or_glb(Path(path))
+    return bool(gltf.get("skins")) and bool(gltf.get("animations"))
+
+
+def animation_names(path: Path) -> list[str]:
+    gltf, _ = read_gltf_or_glb(Path(path))
+    return [a.get("name", "") for a in gltf.get("animations", [])]
+
+
+def mesh_count(lib: Library, info: core.ModelInfo) -> int:
+    """How many meshes the model file binds. Its sidecar's Num Meshes can't be trusted: Swordsman01's says 1 and the
+    model binds a sword besides the body."""
+    import gr2_format as gf
+    from gr2_to_gltf import field as gfield, _group_repeated_records
+    doc = gf.GrannyFile.load_from_bytes(lib.read("Resources/" + info.mesh + ".MODEL.GR2"))
+    model = gfield(doc.root_elements, "Models").value[0]
+    return len(_group_repeated_records(gfield(model, "MeshBindings").value or [], ["Mesh"]))
+
+
+def rig_templates(lib: Library, names: list[str]) -> list[str]:
+    """Creature models a rigged glTF can be built on: every clip name among `names` (case folded), and one mesh,
+    since the glTF replaces it and a second (a sword, a helmet) would stay bound to bones the new skeleton lacks.
+    The ones whose clips are exactly `names` first, then most clips."""
+    have = {n.lower() for n in names}
+    out = []
+    for ref in core.creature_models(lib):
+        info = core.model_info(lib, ref)
+        clips = {c.lower() for c in info.clip_names}
+        if info.mesh and clips and clips <= have and mesh_count(lib, info) == 1:
+            out.append((clips != have, -len(clips), ref.lower(), ref))
+    return [e[-1] for e in sorted(out)]
+
+
+def analyse(lib: Library, mesh: Path, up: str = "y", log=lambda s: None) -> Plan:
+    mesh = Path(mesh)
+    if mesh.suffix.lower() not in (".glb", ".gltf"):
+        raise ImportError_("Import a .glb or .gltf file. Blender exports both (File > Export > glTF 2.0).")
+    if is_rigged(mesh):
+        names = animation_names(mesh)
+        ts = rig_templates(lib, names)
+        if not ts:
+            raise ImportError_("This file has its own skeleton and animations, but no creature's animation names are "
+                               "all among them (" + ", ".join(names) + "). Name the animations after a creature's, "
+                               "for example Idle, Walk, Attack01, Death and the rest of the Ghoul Male's.")
+        return Plan(mesh, "rigged", ts[0], ts, animations=names, up="z")
+    import routecheck as rc
+    try:
+        m = fit.read_mesh(mesh, up)
+    except ValueError as e:
+        raise ImportError_(str(e)) from None
+    worn = enemy_models(lib)
+    res = rc.check(m["pos"], m["idx"], rc.load_baseline(), log=log,
+                   prefer=lambda sk: any(r.lower() in worn for r in sk.refs))
+    best = res["best"]
+    route = {"shipped fit": "fit"}.get(res["route"], res["route"])
+    extra = len(best["limbs"]["extra"])
+    if route == "new skeleton" and not extra:
+        route = "near fit"                       # no limb to add bones for: the plan differs, the limbs do not
+    scale = []
+    for a in res["scale"]:
+        g, f = re.fullmatch(r'--scale "(.+)=([-\d.]+)"', a).groups()
+        scale.append((g, float(f)))
+    # what it could be built on instead: the other close skeletons' models, those an enemy wears first
+    others = [r for c in res["candidates"] if c is not best for r in c["skeleton"].refs]
+    others.sort(key=lambda r: r.lower() not in worn)
+    same = [r for r in best["skeleton"].refs if r.lower() in worn] or [best["skeleton"].name]
+    return Plan(mesh, route, same[0], same + [r for r in others if r not in same], scale, extra, up,
+                rc.report(res, mesh.name), same=same)
+
+
+def enemy_models(lib: Library) -> set[str]:
+    """Models (lower case) some creature in Monster Cans wears."""
+    out = set()
+    for n in core.creature_cans(lib):
+        m = re.search(rb"\n\t\tModel=([^\r\n]+)", lib.read(n))
+        if m:
+            out.add(m.group(1).decode("latin-1").strip().lower())
+    return out
+
+
+# ---------------------------------------------------------------------------
+# build
+# ---------------------------------------------------------------------------
+
+def template_height(template: str, dat, mod) -> float:
+    """The height a fitted model is scaled to by default: the template's body mesh, top to toe."""
+    _, _, model, _ = fit.template_files(template, dat, mod)
+    t = fit.Template(model)
+    return t.hi[2] - t.lo[2]
+
+
+def new_ref_for(name: str) -> str:
+    name = name.strip()
+    if not NAME_RE.match(name):
+        raise ImportError_("Use letters, numbers, spaces and simple punctuation for the model's name.")
+    return f"{ROOT}/{name}"
+
+
+def build(plan: Plan, name: str, mod: Path, dat, size: float = 1.0, template: str | None = None,
+          log=lambda s: None) -> list[str]:
+    """Write the model into `mod` as Characters/Monsters/Imported/<name>. size: its height as a share of the
+    template's (1 = as tall). Sets plan.new_ref. Returns the builders' log."""
+    mod, dat = Path(mod), str(dat) if dat else None
+    if not (mod / "mod.json").is_file():
+        raise ImportError_(f"{mod} has no mod.json, so it is not a mod folder.")
+    ref = new_ref_for(name)
+    (mod / "files").mkdir(exist_ok=True)
+    lib = Library(Path(dat) if dat else default_vanilla_dat(), mod)
+    for r in (ref, ref + " Rig"):
+        if lib.exists(f"Cache/Models/{r}.mdl16"):
+            raise ImportError_(f"There is already a model called {r.rsplit('/', 1)[-1]}; pick another name.")
+    template = template or plan.template
+    out = []
+    if plan.route == "rigged":
+        import gr2_rig_writer as rw
+        if size != 1.0:
+            out.append("A rigged model keeps the size it was made at.")
+        out += rw.build(template, ref, plan.mesh, mod, dat=dat)
+    else:
+        height = size * template_height(template, dat, mod) if size != 1.0 else None
+        args = dict(up=plan.up, height=height)
+        if plan.route == "reproportion" and template in plan.same:
+            import reproportion as rp
+            out += rp.build(template, ref + " Rig", plan.scale, mod, dat=dat)
+            out += fit.build(ref + " Rig", ref, plan.mesh, mod, dat=dat, template_mod=mod, **args)
+        elif plan.route == "new skeleton" and template in plan.same:
+            import gr2_extend as ext
+            out += ext.build(template, ref, plan.mesh, mod, dat=dat, **args)
+        else:                                    # fit, near fit, or another creature picked by hand
+            out += fit.build(template, ref, plan.mesh, mod, dat=dat, **args)
+    for line in out:
+        log(line)
+    plan.new_ref = ref
+    return out
+
+
+# ---------------------------------------------------------------------------
+# who can wear it
+# ---------------------------------------------------------------------------
+
+def compatible(lib: Library, new_ref: str, entries: list[dict], template: str, limit: int = 40) -> list[str]:
+    """Creatures (can paths) that can wear `new_ref`: every animation they call is on it and every bone they name.
+    Those already wearing the template come first, as the model was built from it; then the rest wearing a model
+    with the same animation names."""
+    seen: dict[str, set] = {}
+
+    def clips_of(ref):
+        if ref.lower() not in seen:
+            seen[ref.lower()] = {c.lower() for c in core.model_info(lib, ref).clip_names}
+        return seen[ref.lower()]
+    clips = clips_of(new_ref)
+    first = [e for e in entries if e["model"].lower() == template.lower()]
+    rest = [e for e in entries if e not in first and e["model"] and clips_of(e["model"]) == clips] if clips else []
+    out = []
+    for e in first + rest:
+        try:
+            c = core.Creature.from_library(lib, e["rel"])
+        except Exception:
+            continue
+        if not c.missing_sequences(new_ref) and not c.missing_bones(new_ref):
+            out.append(e["rel"])
+        if len(out) >= limit:
+            break
+    return out

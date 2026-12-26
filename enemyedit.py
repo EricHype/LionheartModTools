@@ -23,15 +23,16 @@ from PySide6.QtCore import QSettings, Qt, QThread, QUrl, Signal
 from PySide6.QtMultimedia import QAudioOutput, QMediaPlayer
 from PySide6.QtGui import QAction, QKeySequence, QUndoCommand, QUndoStack
 from PySide6.QtWidgets import (
-    QApplication, QDialog, QDialogButtonBox, QDockWidget, QFileDialog, QFormLayout,
-    QGridLayout, QGroupBox, QHBoxLayout, QInputDialog, QLabel, QLineEdit, QListWidget,
-    QListWidgetItem, QMainWindow, QMessageBox, QPushButton, QScrollArea, QSplitter,
+    QApplication, QComboBox, QDialog, QDialogButtonBox, QDockWidget, QDoubleSpinBox, QFileDialog,
+    QFormLayout, QGridLayout, QGroupBox, QHBoxLayout, QInputDialog, QLabel, QLineEdit, QListWidget,
+    QListWidgetItem, QMainWindow, QMessageBox, QPlainTextEdit, QPushButton, QScrollArea, QSplitter,
     QStackedWidget, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget,
 )
 
 import canedit
 import canedit_core
 import enemyedit_core as core
+import enemyedit_import as importer
 import enemyedit_reach as reach
 import itemedit
 import itemedit_setup as setup
@@ -192,6 +193,243 @@ class SpawnThread(QThread):
             self.done.emit(e)
 
 
+class Worker(QThread):
+    """Runs fn off the UI thread and emits its result, or the exception it raised."""
+    done = Signal(object)
+
+    def __init__(self, fn):
+        super().__init__()
+        self.fn = fn
+
+    def run(self):
+        try:
+            self.done.emit(self.fn())
+        except Exception as e:
+            self.done.emit(e)
+
+
+class ImportWizard(QDialog):
+    """Import a model: choose a .glb or .gltf, see which route it takes and onto which creature, build it into the
+    mod, then pick a creature to make a new enemy from wearing it. The work is enemyedit_import's; each slow step
+    runs in a Worker with its own Library."""
+
+    def __init__(self, parent, vanilla: Path, mod: Path, entries: list[dict]):
+        super().__init__(parent)
+        self.setWindowTitle("Import a model")
+        self.vanilla, self.mod, self.entries = vanilla, mod, entries
+        self.plan, self.new_ref, self.base_rel, self.worker = None, None, None, None
+        lay = QVBoxLayout(self)
+        self.pages = QStackedWidget()
+        lay.addWidget(self.pages, 1)
+        self.busy = QLabel()
+        self.busy.setStyleSheet("color: #555;")
+        lay.addWidget(self.busy)
+
+        # 1. the file
+        w = QWidget()
+        v = QVBoxLayout(w)
+        v.addWidget(note("Bring in a model made elsewhere: generated, downloaded or made in Blender. "
+                         "A plain mesh is fitted onto the shipped creature it suits best and moves with that "
+                         "creature's animations. A model with its own skeleton and animations is built as it is."))
+        form = QFormLayout()
+        row = QHBoxLayout()
+        self.file = QLineEdit()
+        self.file.setPlaceholderText("A .glb or .gltf file")
+        browse = QPushButton("Browse...")
+        browse.clicked.connect(self._browse)
+        row.addWidget(self.file, 1)
+        row.addWidget(browse)
+        form.addRow("Model file", row)
+        self.up = QComboBox()
+        self.up.addItem("Y is up (glTF and Blender's usual export)", "y")
+        self.up.addItem("Z is up", "z")
+        form.addRow("Which way is up", self.up)
+        self.name = QLineEdit()
+        self.name.setPlaceholderText("The model's name, for example Grave Ghoul")
+        form.addRow("Name", self.name)
+        v.addLayout(form)
+        v.addStretch(1)
+        self.check_button = QPushButton("Check it")
+        self.check_button.clicked.connect(self._analyse)
+        v.addWidget(self.check_button)
+        self.pages.addWidget(w)
+
+        # 2. the plan
+        w = QWidget()
+        v = QVBoxLayout(w)
+        self.words = QLabel()
+        self.words.setWordWrap(True)
+        v.addWidget(self.words)
+        form = QFormLayout()
+        self.template = QComboBox()
+        self.template.currentIndexChanged.connect(self._template_changed)
+        form.addRow("Build it on", self.template)
+        self.size = QDoubleSpinBox()
+        self.size.setRange(0.2, 5.0)
+        self.size.setSingleStep(0.05)
+        self.size.setValue(1.0)
+        self.size.setSuffix(" x as tall")
+        form.addRow("Size", self.size)
+        v.addLayout(form)
+        self.size_note = note("")
+        v.addWidget(self.size_note)
+        self.details = QPlainTextEdit()
+        self.details.setReadOnly(True)
+        self.details.hide()
+        v.addWidget(self.details, 1)
+        v.addStretch(1)                          # keeps the form at the top while the details are hidden
+        row = QHBoxLayout()
+        show = QPushButton("Details")
+        show.clicked.connect(lambda: self.details.setVisible(not self.details.isVisible()))
+        row.addWidget(show)
+        row.addStretch(1)
+        back = QPushButton("Back")
+        back.clicked.connect(lambda: self.pages.setCurrentIndex(0))
+        row.addWidget(back)
+        self.build_button = QPushButton("Build it into my mod")
+        self.build_button.clicked.connect(self._build)
+        row.addWidget(self.build_button)
+        v.addLayout(row)
+        self.pages.addWidget(w)
+
+        # 3. done
+        w = QWidget()
+        v = QVBoxLayout(w)
+        self.done_words = QLabel()
+        self.done_words.setWordWrap(True)
+        v.addWidget(self.done_words)
+        self.wearers = QListWidget()
+        v.addWidget(self.wearers, 1)
+        self.log = QPlainTextEdit()
+        self.log.setReadOnly(True)
+        self.log.hide()
+        v.addWidget(self.log, 1)
+        row = QHBoxLayout()
+        show = QPushButton("What was written")
+        show.clicked.connect(lambda: self.log.setVisible(not self.log.isVisible()))
+        row.addWidget(show)
+        row.addStretch(1)
+        close = QPushButton("Close")
+        close.clicked.connect(self.reject)
+        row.addWidget(close)
+        self.make_button = QPushButton("Make a new enemy from it")
+        self.make_button.clicked.connect(self._make)
+        row.addWidget(self.make_button)
+        v.addLayout(row)
+        self.pages.addWidget(w)
+        self.resize(620, 460)
+
+    def _browse(self):
+        f, _ = QFileDialog.getOpenFileName(self, "Choose a model", "", "glTF models (*.glb *.gltf)")
+        if f:
+            self.file.setText(f)
+            if not self.name.text().strip():
+                self.name.setText(Path(f).stem.replace("_", " ").title())
+
+    def _run(self, text: str, fn, then):
+        self.busy.setText(text)
+        for b in (self.check_button, self.build_button, self.make_button):
+            b.setEnabled(False)
+        self.worker = Worker(fn)
+        self.worker.done.connect(lambda r: self._finished(r, then))
+        self.worker.start()
+
+    def _finished(self, result, then):
+        self.busy.setText("")
+        for b in (self.check_button, self.build_button, self.make_button):
+            b.setEnabled(True)
+        if isinstance(result, Exception):
+            QMessageBox.warning(self, APP, str(result))
+            return
+        then(result)
+
+    def _analyse(self):
+        path = Path(self.file.text().strip())
+        if not path.is_file():
+            QMessageBox.warning(self, APP, "Choose a model file first.")
+            return
+        try:
+            importer.new_ref_for(self.name.text())
+        except importer.ImportError_ as e:
+            QMessageBox.warning(self, APP, str(e))
+            return
+        up, vanilla, mod = self.up.currentData(), self.vanilla, self.mod
+        self._run("Checking its shape against every shipped skeleton (up to a minute)...",
+                  lambda: importer.analyse(Library(vanilla, mod), path, up), self._planned)
+
+    def _planned(self, plan):
+        self.plan = plan
+        self.words.setText(plan.words())
+        self.template.blockSignals(True)
+        self.template.clear()
+        for t in plan.templates:
+            self.template.addItem(t.rsplit("/", 1)[-1] + ("   (suggested)" if t == plan.template else ""), t)
+        self.template.blockSignals(False)
+        self.size.setEnabled(plan.route != "rigged")
+        self.details.setPlainText(plan.report or "Animations in the file: " + ", ".join(plan.animations))
+        self._template_changed()
+        self.pages.setCurrentIndex(1)
+
+    def _template_changed(self, *_):
+        if self.plan is None:
+            return
+        t = self.template.currentData()
+        if self.plan.route == "rigged":
+            self.size_note.setText("A model with its own skeleton keeps the size it was made at.")
+        elif t not in self.plan.same and self.plan.route in ("reproportion", "new skeleton"):
+            self.size_note.setText(f"Built on {t.rsplit('/', 1)[-1]} it is fitted as it is: no stretched skeleton "
+                                   "and no added bones.")
+        else:
+            self.size_note.setText(f"1 makes it as tall as {t.rsplit('/', 1)[-1]}. Check its size beside "
+                                   "others in the preview once it's built.")
+
+    def _build(self):
+        plan, name, mod, vanilla = self.plan, self.name.text(), self.mod, self.vanilla
+        template, size, entries = self.template.currentData(), self.size.value(), self.entries
+
+        def work():
+            log = importer.build(plan, name, mod, vanilla, size, template)
+            lib = Library(vanilla, mod)
+            return log, importer.compatible(lib, plan.new_ref, entries, template)
+        self._run("Building the model into your mod (up to two minutes)...", work, self._built)
+
+    def _built(self, result):
+        log, wearers = result
+        self.new_ref = self.plan.new_ref
+        self.log.setPlainText("\n".join(log))
+        names = {e["rel"]: e.get("name") or e["rel"].rsplit("/", 1)[-1][:-4] for e in self.entries}
+        self.wearers.clear()
+        for rel in wearers:
+            it = QListWidgetItem(names.get(rel, rel))
+            it.setData(ROLE, rel)
+            self.wearers.addItem(it)
+        if wearers:
+            self.wearers.setCurrentRow(0)
+            self.done_words.setText(f"<b>{self.new_ref.rsplit('/', 1)[-1]}</b> is in your mod. Pick the creature "
+                                    "to make a new enemy from: its stats, attacks and sounds are copied, and it "
+                                    "wears the new model. These can wear it: every animation and bone they use is "
+                                    "on it.")
+        else:
+            self.make_button.setEnabled(False)
+            self.done_words.setText(f"<b>{self.new_ref.rsplit('/', 1)[-1]}</b> is in your mod, but no creature "
+                                    "can wear it as it is: none uses only animations it has. Close, then use "
+                                    "Change the model on a creature to see what's missing.")
+        self.pages.setCurrentIndex(2)
+
+    def _make(self):
+        it = self.wearers.currentItem()
+        if it is None:
+            return
+        self.base_rel = it.data(ROLE)
+        self.accept()
+
+    def reject(self):
+        if self.worker is not None and self.worker.isRunning():
+            QMessageBox.information(self, APP, "Wait for it to finish first.")
+            return
+        super().reject()
+
+
 class CombatHost:
     """Lets canedit's Combat AI panel run inside this window. The panel pushes its own
     QUndoCommands; each is applied here and recorded as one snapshot undo step, so Ctrl+Z
@@ -346,6 +584,7 @@ class EnemyWindow(QMainWindow):
         self.mod_label.setContentsMargins(6, 0, 12, 0)
         tb.addWidget(self.mod_label)
         for text, slot in (("Choose my mod...", self.choose_mod), ("New mod...", self.new_mod),
+                           ("Import a model...", self.import_model),
                            ("Install my mod in the game", self.install_into_game)):
             b = QPushButton(text)
             b.clicked.connect(slot)
@@ -1103,6 +1342,31 @@ class EnemyWindow(QMainWindow):
         else:
             self.statusBar().showMessage("Not installed.", 15000)
             QMessageBox.warning(self, APP, "Your mod was not installed:\n\n" + tail)
+
+    def import_model(self):
+        if not self._confirm_discard() or not self._need_mod():
+            return
+        dlg = ImportWizard(self, self.vanilla, self.mod, self.entries)
+        accepted = dlg.exec() == QDialog.Accepted
+        if dlg.new_ref is None:
+            return
+        self.set_mod(self.mod)                   # the new model joins the list
+        if not accepted or not dlg.base_rel:
+            self.statusBar().showMessage(f"{dlg.new_ref.rsplit('/', 1)[-1]} is in your mod. Change the model "
+                                         "on a creature to use it.", 15000)
+            return
+        base = core.Creature.from_library(self.lib, dlg.base_rel)
+        nd = NewEnemyDialog(self, base)
+        nd.name.setText(dlg.new_ref.rsplit("/", 1)[-1])
+        if nd.exec() != QDialog.Accepted:
+            return
+        try:
+            new = base.clone(nd.file.text(), nd.name.text())
+            new.set_model(dlg.new_ref)
+        except icore.ItemError as e:
+            QMessageBox.warning(self, APP, str(e))
+            return
+        self.set_creature(new)
 
     def make_new(self):
         if self.creature is None or not self._confirm_discard():

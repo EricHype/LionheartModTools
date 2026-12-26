@@ -629,7 +629,10 @@ def build_baseline(lib: Library, log=print) -> dict:
                      "height); refs are the models that use it", "skeletons": out}
 
 
-def check(pos, idx, skels: list[Skeleton], top=8, log=lambda s: None) -> dict:
+def check(pos, idx, skels: list[Skeleton], top=8, log=lambda s: None, prefer=None) -> dict:
+    """prefer(skeleton) -> bool, optional: among skeletons the route allows, those it accepts come first (the enemy
+    editor prefers skeletons some enemy wears, so a creature can wear the result)."""
+    first = (lambda c: not prefer(c["skeleton"])) if prefer else (lambda c: False)
     ranked = sorted(((plan_score(sk, pos), sk) for sk in skels), key=lambda r: r[0]["score"])
     cands = []
     for score, sk in ranked[:top]:
@@ -649,13 +652,13 @@ def check(pos, idx, skels: list[Skeleton], top=8, log=lambda s: None) -> dict:
     fits = [c for c in cands if not c["limbs"]["extra"]
             and (c["plan"]["score"] <= PLAN_NEW or (c["flagged"] and c["plan"]["score"] <= PLAN_EXCUSE))]
     if fits:
-        best = min(fits, key=lambda c: (len(c["flagged"]), c["plan"]["score"]))
+        best = min(fits, key=lambda c: (first(c), len(c["flagged"]), c["plan"]["score"]))
         route = "reproportion" if best["flagged"] else "shipped fit"
     else:
         # start the new skeleton from the one needing least change: fewest limbs to add bones for plus limbs of its own
         # the mesh leaves idle, then the closest body plan. A long tail scores a man's body plan far, but the man's
         # skeleton plus a tail is still a better start than a wolf's with arms added and its legs unused
-        best = min(cands, key=lambda c: (len(c["limbs"]["extra"]) + len(c["missing"]), c["plan"]["score"]))
+        best = min(cands, key=lambda c: (first(c), len(c["limbs"]["extra"]) + len(c["missing"]), c["plan"]["score"]))
         route = "new skeleton"
     sk = best["skeleton"]
     return dict(route=route, best=best, candidates=cands, scale=scale_args(best["factors"], sk) if route == "reproportion" else [])

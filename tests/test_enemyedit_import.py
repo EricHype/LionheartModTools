@@ -1,0 +1,172 @@
+"""Tests for the enemy editor's model import (enemyedit_import.py and its wizard).
+
+    python -m unittest tests.test_enemyedit_import -v
+
+Needs the game's `data.dat.vanilla.bak` and skips without it; the wizard test also needs PySide6. Writes only to
+temporary folders. Two meshes, both made here: the Thug Boss's own body (a plain mesh, which must route as a fit on
+a man's skeleton) and the serpent example (a rigged, animated glTF).
+
+In-game check, 2026-12-26: the generated grave ghoul imported by this code went onto the Lava Troll; a new enemy made
+from the Lava Troll wearing it was summoned and killed the player with the troll's fire attacks.
+"""
+from __future__ import annotations
+
+import importlib.util
+import json
+import os
+import sys
+import tempfile
+import unittest
+import zipfile
+from pathlib import Path
+
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(ROOT / "tests"))
+
+import enemyedit_core as core  # noqa: E402
+import enemyedit_import as imp  # noqa: E402
+from canedit_core import default_vanilla_dat  # noqa: E402
+from icontool import Library  # noqa: E402
+
+DAT = default_vanilla_dat()
+spec = importlib.util.spec_from_file_location("build_serpent", ROOT / "examples" / "serpent" / "build_serpent.py")
+serpent = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(serpent)
+
+
+def new_mod(d: Path) -> Path:
+    mod = d / "mod"
+    (mod / "files").mkdir(parents=True)
+    (mod / "mod.json").write_text(json.dumps({"id": "t", "files": []}, indent=2))
+    return mod
+
+
+def listed_matches_disk(mod: Path) -> bool:
+    listed = sorted(json.loads((mod / "mod.json").read_text())["files"])
+    disk = sorted(p.relative_to(mod / "files").as_posix() for p in (mod / "files").rglob("*") if p.is_file())
+    return listed == disk
+
+
+def entries(lib):
+    import re
+    out = []
+    for n in core.creature_cans(lib):
+        m = re.search(rb"\n\t\tModel=([^\r\n]+)", lib.read(n))
+        out.append({"rel": n, "model": m.group(1).decode().strip() if m else ""})
+    return out
+
+
+@unittest.skipUnless(DAT.is_file(), "needs data.dat.vanilla.bak")
+class ImportTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        from test_gr2_fit import THUG_GR2, body, write_gltf
+        cls.tmp = tempfile.TemporaryDirectory()
+        d = Path(cls.tmp.name)
+        with zipfile.ZipFile(DAT) as z:
+            verts, uvs, idx = body(z.read(THUG_GR2))
+        cls.thug = d / "thug.gltf"                 # as glTF stores it: y up
+        write_gltf(cls.thug, [(x, z, -y) for (x, y, z), _ in verts], uvs, idx)
+        cls.serpent, _ = serpent.write(d / "serpent")
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.tmp.cleanup()
+
+    def test_a_plain_mesh_fits_and_registers(self):
+        with tempfile.TemporaryDirectory() as t:
+            mod = new_mod(Path(t))
+            lib = Library(DAT, mod)
+            plan = imp.analyse(lib, self.thug)
+            self.assertEqual(plan.route, "fit", plan.report)
+            self.assertIn("fits the skeleton of", plan.words())
+            imp.build(plan, "Thug Again", mod, DAT, size=0.9)
+            self.assertEqual(plan.new_ref, "Characters/Monsters/Imported/Thug Again")
+            lib = Library(DAT, mod)
+            self.assertIn(plan.new_ref, core.creature_models(lib))
+            self.assertTrue(listed_matches_disk(mod))
+            wear = imp.compatible(lib, plan.new_ref, entries(lib), plan.template)
+            self.assertTrue(wear)
+            c = core.Creature.from_library(lib, wear[0])
+            self.assertEqual(c.model.lower(), plan.template.lower())     # those wearing the template come first
+            with self.assertRaisesRegex(imp.ImportError_, "already a model"):
+                imp.build(plan, "Thug Again", mod, DAT)
+
+    def test_a_rigged_model_is_built_as_it_is(self):
+        with tempfile.TemporaryDirectory() as t:
+            mod = new_mod(Path(t))
+            lib = Library(DAT, mod)
+            plan = imp.analyse(lib, self.serpent)
+            self.assertEqual(plan.route, "rigged")
+            self.assertIn("Characters/Monsters/Undead/Ghoul Male", plan.templates)
+            for ref in plan.templates:               # one mesh each, every clip among the serpent's animations
+                info = core.model_info(lib, ref)
+                self.assertEqual(imp.mesh_count(lib, info), 1, ref)
+                self.assertLessEqual({c.lower() for c in info.clip_names}, {a.lower() for a in serpent.CLIPS})
+            imp.build(plan, "Serpent", mod, DAT, template="Characters/Monsters/Undead/Ghoul Male")
+            lib = Library(DAT, mod)
+            bones = core.model_bones(lib, core.model_info(lib, plan.new_ref))
+            self.assertEqual(bones, set(serpent.NAMES))
+            self.assertTrue(listed_matches_disk(mod))
+
+    def test_refusals(self):
+        lib = Library(DAT)
+        with self.assertRaisesRegex(imp.ImportError_, "glb or .gltf"):
+            imp.analyse(lib, Path("thing.obj"))
+        with self.assertRaisesRegex(imp.ImportError_, "letters, numbers"):
+            imp.new_ref_for("bad/name")
+
+
+try:
+    from PySide6.QtWidgets import QApplication
+    HAVE_QT = True
+except ImportError:
+    HAVE_QT = False
+
+
+@unittest.skipUnless(DAT.is_file() and HAVE_QT, "needs data.dat.vanilla.bak and PySide6")
+class WizardTest(unittest.TestCase):
+    def test_wizard_builds_and_makes_an_enemy(self):
+        import enemyedit
+        app = QApplication.instance() or QApplication([])
+        with tempfile.TemporaryDirectory() as t:
+            t = Path(t)
+            mod = new_mod(t)
+            gl, _ = serpent.write(t / "src")
+            win = enemyedit.EnemyWindow(DAT, mod)
+            dlg = enemyedit.ImportWizard(win, DAT, mod, win.entries)
+            dlg.file.setText(str(gl))
+            dlg.name.setText("Wizard Serpent")
+
+            def wait():
+                while dlg.worker is not None and dlg.worker.isRunning():
+                    app.processEvents()
+                    dlg.worker.wait(50)
+                app.processEvents()
+            dlg._analyse()
+            wait()
+            self.assertEqual(dlg.pages.currentIndex(), 1, dlg.busy.text())
+            self.assertIn("own skeleton", dlg.words.text())
+            self.assertFalse(dlg.size.isEnabled())
+            dlg.template.setCurrentIndex(dlg.template.findData("Characters/Monsters/Undead/Ghoul Male"))
+            dlg._build()
+            wait()
+            self.assertEqual(dlg.pages.currentIndex(), 2)
+            self.assertEqual(dlg.new_ref, "Characters/Monsters/Imported/Wizard Serpent")
+            self.assertGreater(dlg.wearers.count(), 0)
+            dlg._make()
+            self.assertTrue(dlg.base_rel)
+            win.set_mod(mod)
+            self.assertIn(dlg.new_ref, win.models)
+            base = core.Creature.from_library(win.lib, dlg.base_rel)
+            new = base.clone("Wizard Serpent", "Wizard Serpent")
+            new.set_model(dlg.new_ref)                # what import_model does after the wizard
+            self.assertEqual(new.model, dlg.new_ref)
+            self.assertEqual(new.problems(), [])
+            win.close()
+
+
+if __name__ == "__main__":
+    unittest.main()
