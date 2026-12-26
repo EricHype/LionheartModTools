@@ -432,6 +432,25 @@ def _seg_dist(p, a, c):
 
 
 LEG = ("Thigh", "Calf", "Foot", "Toe")
+FREE = ("Tail", "Wing", "Extra")    # chains outside the Biped body plan: never filtered out by side or by height
+
+
+def free_owners(tpl: Template) -> set[str]:
+    return {b for b, _, _ in segments(tpl) if any(k in b for k in FREE)}
+
+
+def free_vertices(pos, tpl: Template) -> set[int]:
+    """Vertices nearest a bone outside the Biped body plan (a tail, a wing: FREE). The arm and leg warp leaves them
+    alone: a tail hanging behind the knees is not part of the legs, and pushed out with them it would split."""
+    segs = segments(tpl)
+    if not any(any(k in b for k in FREE) for b, _, _ in segs):
+        return set()
+    out = set()
+    for i, p in enumerate(pos):
+        b = min(segs, key=lambda s: _seg_dist(p, s[1], s[2]))[0]
+        if any(k in b for k in FREE):
+            out.add(i)
+    return out
 
 
 def skin(pos, tpl: Template) -> list[tuple[list[str], list[float]]]:
@@ -450,10 +469,11 @@ def skin(pos, tpl: Template) -> list[tuple[list[str], list[float]]]:
         wrong = " R " if off > mid else " L " if off < -mid else None
         cand = [(_seg_dist(p, a, c), b) for b, a, c in segs if wrong is None or wrong not in b]
         if hip_z is not None:
+            # a tail hangs below the hips without being a leg: its bones survive the low filter
             if p[2] > hip_z - 2 * height / 94 or wrong is None:
                 cand = [x for x in cand if not any(k in x[1] for k in LEG)] or cand
             if p[2] < hip_z - 10 * height / 94:
-                cand = [x for x in cand if any(k in x[1] for k in LEG)] or cand
+                cand = [x for x in cand if any(k in x[1] for k in LEG + FREE)] or cand
         best = {}
         for d, b in sorted(cand):
             if b not in best:
@@ -637,8 +657,16 @@ def fit(template_raw: bytes, mesh_path: Path, up: str = "y", turn: float = 0.0, 
     log = [f"{len(m['idx']) // 3} triangles, {len(pos)} vertices, scaled x{s:.3g} to {height or tpl.hi[2] - tpl.lo[2]:.1f} tall "
            f"onto {tpl.body!r}"]
     if warp_limbs:
-        pos, wl = warp(pos, tpl)
+        free = free_vertices(pos, tpl)
+        rest = [i for i in range(len(pos)) if i not in free]
+        moved, wl = warp([pos[i] for i in rest], tpl)
+        pos = list(pos)
+        for i, p in zip(rest, moved):
+            pos[i] = p
         log += wl
+        if free:
+            log.append(f"{len(free)} vertices nearest the {', '.join(sorted({b.split()[-1].rstrip('0123456789') for b in free_owners(tpl)}))} "
+                       f"bones left where they are")
     if weights == "template":
         vw = transfer(pos, tpl)
         log.append("weights copied from the template's own mesh")
@@ -669,13 +697,18 @@ def fit(template_raw: bytes, mesh_path: Path, up: str = "y", turn: float = 0.0, 
     return doc.to_bytes(), log
 
 
+def library(dat: str | None = None, mod: Path | None = None):
+    """Game files as the game would read them: `mod`'s files/ first (if it has one), then the vanilla archive."""
+    from canedit_core import default_vanilla_dat
+    from icontool import Library
+    return Library(Path(dat) if dat else default_vanilla_dat(),
+                   mod if mod is not None and (Path(mod) / "files").is_dir() else None)
+
+
 def template_files(template: str, dat: str | None = None, mod: Path | None = None) -> tuple[bytes, dict, bytes, bytes | None]:
     """The template creature's manifest, its description, model and sidecar, read as the game would: from `mod`'s
     files/ if it has them (a creature reproportion.py or this tool made), else from the vanilla archive."""
-    from canedit_core import default_vanilla_dat
-    from icontool import Library
-    lib = Library(Path(dat) if dat else default_vanilla_dat(),
-                  mod if mod is not None and (Path(mod) / "files").is_dir() else None)
+    lib = library(dat, mod)
     rel = f"Cache/Models/{template}.mdl16"
     if not lib.exists(rel):
         raise FileNotFoundError(f"no {rel} in {'the mod or ' if lib.mod else ''}the vanilla archive")

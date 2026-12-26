@@ -56,6 +56,7 @@ MIN_BRANCH = 0.08    # a tip must stand this far out (heights, along the body) t
 LIMB = 0.25          # a limb this long or longer that no bones reach is reported as extra; shorter ones are noted
 NEAR = 0.08          # a path point this close to a bone (heights) counts for that bone even outside the body
 AIM = 45             # failing that, a limb aimed within this many degrees of a free part's far end takes that part
+AIM_DEPTH = 0.12     # ... unless it is this many heights behind (or in front of) the trunk and the part ends the other side
 SERVE = 0.3          # share of a limb's path that must run along one part's bones for that part to reach it
 LONG_CHAIN = 0.2     # a run of unnamed bones (Bone01, Dummy03) this long is a limb of its own (wings, the dragon's tail)
 PLAN_FIT, PLAN_NEW = 0.2, 0.35   # body-plan score: at or under PLAN_FIT is the same plan, over PLAN_NEW a different one
@@ -477,16 +478,26 @@ def limbs(body: Body, skel) -> dict:
             reached.setdefault(t["part"], t)
     ends, centre = limb_ends(skel, parts), trunk_centre(skel, parts)
     floor = skel.lo[2] + 0.08 * H
-    for t in sorted(body.tips, key=lambda e: -e["length"]):
+    # best-aimed pairs first, not longest tip first: a tail dragging behind a man is within AIM of a leg's direction,
+    # but his own foot points there far more closely, and should have the leg
+    pairs = []
+    for i, t in enumerate(body.tips):
         if t["part"] is not None or t["length"] < 0.15:
             continue
         aim = [t["tip"][k] - centre[k] for k in range(3)]
-        free = [(_angle(aim, [e[k] - centre[k] for k in range(3)]), g) for g, e in ends.items()
-                if g not in reached and (e[2] < floor) == t["ground"]]
-        if free and min(free)[0] <= AIM:
-            t["part"] = min(free)[1]
-            t["aimed"] = True
-            reached[t["part"]] = t
+        # and on the same side of the trunk front to back: a narrower stance or an A-posed arm moves a limb sideways
+        # or down; a tail (or wings) is clearly behind the trunk, where no leg or arm of the skeleton ends
+        dt = t["tip"][1] - centre[1]
+        pairs += [(_angle(aim, [e[k] - centre[k] for k in range(3)]), -t["length"], i, g) for g, e in ends.items()
+                  if g not in reached and (e[2] < floor) == t["ground"]
+                  and not (abs(dt) > AIM_DEPTH * H and dt * (e[1] - centre[1]) <= 0)]
+    for a, _, i, g in sorted(pairs):
+        t = body.tips[i]
+        if a > AIM or t["part"] is not None or g in reached:
+            continue
+        t["part"] = g
+        t["aimed"] = True
+        reached[g] = t
     for t in body.tips:
         if t["part"] is not None:
             j = joint_of(skel, t["part"])
@@ -640,8 +651,11 @@ def check(pos, idx, skels: list[Skeleton], top=8, log=lambda s: None) -> dict:
     if fits:
         best = min(fits, key=lambda c: (len(c["flagged"]), c["plan"]["score"]))
         route = "reproportion" if best["flagged"] else "shipped fit"
-    else:                                   # start the new skeleton from the closest body plan
-        best = min(cands, key=lambda c: c["plan"]["score"])
+    else:
+        # start the new skeleton from the one needing least change: fewest limbs to add bones for plus limbs of its own
+        # the mesh leaves idle, then the closest body plan. A long tail scores a man's body plan far, but the man's
+        # skeleton plus a tail is still a better start than a wolf's with arms added and its legs unused
+        best = min(cands, key=lambda c: (len(c["limbs"]["extra"]) + len(c["missing"]), c["plan"]["score"]))
         route = "new skeleton"
     sk = best["skeleton"]
     return dict(route=route, best=best, candidates=cands, scale=scale_args(best["factors"], sk) if route == "reproportion" else [])

@@ -193,16 +193,18 @@ def write_model(template: bytes, gltf: dict, bin_data: bytes) -> tuple[bytes, di
 # ---------------------------------------------------------------------------
 
 def build(template: str, new_path: str, rig: Path, mod: Path, folder: str | None = None, dat: str | None = None,
-          footprint_scale: float | None = None, clip_map: dict[str, str] | None = None) -> list[str]:
-    from canedit_core import default_vanilla_dat
-    z = zipfile.ZipFile(dat or default_vanilla_dat())
-    low = {n.lower(): n for n in z.namelist()}
+          footprint_scale: float | None = None, clip_map: dict[str, str] | None = None,
+          template_mod: Path | None = None) -> list[str]:
+    """The template may be shipped or in a mod (template_mod, default `mod`): files are read as the game would."""
+    from gr2_fit import library
+    mod = Path(mod)
+    lib = library(dat, template_mod or mod)
 
     def read(path):
-        return z.read(low[path.lower()])
+        return lib.read(path)
 
     gltf, bin_data = read_gltf_or_glb(rig)
-    manifest = mm.read_manifest(template, dat)
+    manifest = read(f"Cache/Models/{template}.mdl16")
     info = mm.describe(manifest)
     leaf = new_path.rsplit("/", 1)[1]
     folder = folder or f"Models3D/Rigged/{leaf}"
@@ -220,7 +222,7 @@ def build(template: str, new_path: str, rig: Path, mod: Path, folder: str | None
     out_dir.mkdir(parents=True, exist_ok=True)
     (out_dir / f"{model_leaf}.MODEL.GR2").write_bytes(model)
     side = f"Resources/{info['model']}.MODEL.TXT"
-    if side.lower() in low:
+    if lib.exists(side):
         (out_dir / f"{model_leaf}.MODEL.TXT").write_bytes(read(side))
     log = [f"model: {rep['bones']} bones; " + "; ".join(f"{m['mesh']} {m['vertices']} vertices, {m['triangles']} "
                                                         f"triangles" for m in rep["meshes"])]
@@ -230,7 +232,7 @@ def build(template: str, new_path: str, rig: Path, mod: Path, folder: str | None
                             bones=rep["names"])
         (out_dir / f"{a_leaf}.ANIMATION.GR2").write_bytes(out)
         s = f"Resources/{path}.ANIMATION.TXT"
-        if s.lower() in low:
+        if lib.exists(s):
             (out_dir / f"{a_leaf}.ANIMATION.TXT").write_bytes(read(s))
         log.append(f"clip {a_leaf}: {r['duration']:.2f} s from {by_name[wanted[t_low]]!r}, {r['moving']} moving "
                    f"curves" + (f", held at rest: {', '.join(r['from_rest'])}" if r["from_rest"] else ""))
@@ -238,7 +240,9 @@ def build(template: str, new_path: str, rig: Path, mod: Path, folder: str | None
     mpath = mod / "files" / "Cache" / "Models" / f"{new_path}.mdl16"
     mpath.parent.mkdir(parents=True, exist_ok=True)
     mpath.write_bytes(new_manifest)
-    return log + mlog
+    from reproportion import register_written
+    n = register_written(mod, [*out_dir.iterdir(), mpath])
+    return log + mlog + ([f"mod.json: {n} files added to its list"] if n else [])
 
 
 def main(argv=None):

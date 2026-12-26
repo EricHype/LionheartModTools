@@ -190,12 +190,17 @@ def write_clip(template: bytes, gltf: dict, bin_data: bytes, animation: str | No
     report = {"name": name, "duration": duration, "tracks": 0, "moving": 0, "from_rest": [], "unused": []}
     used = set()
     anims = field(doc.root, "Animations").value
-    if len(anims) != 1 or len(field(anims[0], "TrackGroups").value) != 1:
-        raise ValueError("template must hold one animation with one track group, as every shipped clip does")
+    groups = field(anims[0], "TrackGroups").value if len(anims) == 1 else []
+    if not groups:
+        raise ValueError("template must hold one animation with a track group, as every shipped clip does")
     an = anims[0]
     dur_el = field(an, "Duration")
     struct.pack_into(E + "f", doc.data[dur_el.data_sector_id], dur_el.offset, duration)
-    tg = field(an, "TrackGroups").value[0]
+    # the skeleton's group is the one named Bip01 (the engine reads that track); some clips also carry groups for
+    # lights left in the export (the Thug Boss's: Omni01, Spot01 ...), which stay as they are. 86 of 1,638 shipped
+    # clips have more than one group; in all 86 the first is Bip01 (2026-12-25)
+    tg = next((g for g in groups if field(g, "Name").value == "Bip01"), None) \
+        or max(groups, key=lambda g: len(field(g, "TransformTracks").value or []))
     tracks_el = field(tg, "TransformTracks")
     if bones is not None:
         if "Bip01" not in bones:

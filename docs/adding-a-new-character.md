@@ -262,6 +262,35 @@ differently named animation. The template creature supplies only the file layout
 - **Every template clip must be supplied.** A creature missing its Death clip would break, so the tool refuses.
 - A shipped bear exported and written back keeps all 31 bones, parents and flags, positions within 0.00002.
 
+**From a generated mesh, in one command.** When the route check answers new skeleton for a mesh, `gr2_extend.py`
+builds the skeleton from the one it named and fits the mesh onto it:
+
+    python gr2_extend.py chains "Characters/Monsters/Thugs/Hired Goon Sword" tailed_ghoul.glb      # what it would add
+    python gr2_extend.py build "Characters/Monsters/Thugs/Hired Goon Sword" "Characters/Monsters/Undead/Tailed Ghoul" \
+        tailed_ghoul.glb --mod mods/my-mod
+
+It finds the limbs no bones reach as the route check does, on the mesh placed where `gr2_fit.py` puts it, and lays a
+chain of four bones and a nub along each, parented to the nearest bone of the same side (a tail to the spine or pelvis,
+never a thigh). A centre chain below the chest is `Bip01 Tail` .. `Bip01 TailNub`, like the shipped tails; others are
+`Bip01 Extra`, or `Bip01 L Extra` and `Bip01 R Extra` (`--name` sets the stem). It writes the template with the chains
+as `<new path> Rig` (this recipe's writer, every clip included), then fits the mesh onto it with `gr2_fit.py build`.
+The fit leaves the vertices nearest the new bones out of its arm and leg warp, so a tail behind the knees is not pushed
+out with the legs, and its skinning never filters tail, wing or extra bones out by height. The clips don't move the new
+bones, so they hold their rest pose and ride with their parent: a tail stays stiff (step 4 of the plan, animating them,
+is not done yet).
+
+- **The creature's can must ask for clips the template has.** A name that matches no clip draws GRANNY MODEL on every
+  swing and deals no damage. It is not a plain prefix match: the Hired Goon's swings are `AttackOneHanded01` to `03`,
+  and a can saying `Attack` drew the placeholder until it said `AttackOneHanded`, as the shipped Goon cans do (seen in
+  game 2026-12-25; the rule behind it is not known). Make the enemy in the editor from a creature that uses the
+  template, as `gr2_fit.py` says, and this holds.
+- **The template's other meshes stay**, as in Recipe G: the ghoul on the Hired Goon wore the Goon's head, gloves and
+  boots over its own body.
+- Proven in game 2026-12-25: the generated grave ghoul with a tail added, built on the Hired Goon Sword, summoned from
+  Raymundo's test menu, walked and killed the player in four hits, with the tail's 37 vertices all on the tail bones.
+- Clips can carry track groups for lights left in the export (86 of 1,638 shipped clips, the Thug Boss's among them);
+  the writer edits the `Bip01` group, which is always there and always first, and leaves the rest.
+
 ## Recipe G — a generated or downloaded mesh on a shipped creature
 
 In game 2026-12-22: a grave ghoul generated from text, fitted by hand with the steps `gr2_fit.py` now automates,
