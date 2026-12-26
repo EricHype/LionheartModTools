@@ -116,7 +116,9 @@ Blender), as a `.glb` or `.gltf` file:
    - **new bones:** it has limbs no shipped skeleton has, such as a tail. Bones are added for them, and they sway in
      every animation;
    - **its own skeleton:** a file with a skeleton and animations is built as it is, on a creature whose animation
-     names it shares, which supplies when each strike lands.
+     names it shares, which supplies when each strike lands. `blender_kit.py` makes the Blender file to animate it in:
+     every animation named and timed, with a marker where each strike lands (`docs/adding-a-new-character.md`,
+     Recipe F).
 
    It suggests a creature that some enemy already uses, so the result can be worn. **Build it on** picks another,
    and **Size** scales it against that creature (1 is as tall). **Details** shows the full shape report.

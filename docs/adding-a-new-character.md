@@ -302,6 +302,28 @@ it, `--still` turns it off. It is procedural, not authored: the same sway whatev
 - Clips can carry track groups for lights left in the export (86 of 1,638 shipped clips, the Thug Boss's among them);
   the writer edits the `Bip01` group, which is always there and always first, and leaves the rest.
 
+**Animating it in Blender: the kit.** `blender_kit.py` sets Blender up for the animations the creature needs:
+
+    python blender_kit.py sheet "Characters/Monsters/Undead/Ghoul Male"                  # names, lengths, trigger frames
+    python blender_kit.py make "Characters/Monsters/Undead/Ghoul Male" kit.blend --rig my_rig.glb
+    python blender_kit.py check my_export.gltf "Characters/Monsters/Undead/Ghoul Male"
+
+`make` writes a .blend with one action per clip of the creature it will be built on. Each is already named, is the
+clip's length at 30 frames a second, and has a marker on the frame where its sidecar fires something: STRIKE (the hit
+lands), LAUNCH (a spell or arrow leaves) or sound. With `--rig` the actions go on your own rigged model (a glTF that
+stands up in Blender, facing -Y), each at its rest pose; without, the creature's own skeleton, mesh and motion are
+loaded to work from. A READ ME text block in the file says the rest. Export with File > Export > glTF 2.0, **+Y Up
+unticked** (the game's up is Z, as Blender's) and animation mode **Actions**. `check` then says what would stop the
+file being built: a missing clip, a root not called `Bip01`, a launch bone the creatures wearing it need, or a model
+exported lying down. A clip may be longer or shorter than the creature's: triggers fire at a share of the clip, so the
+markers move with it.
+
+- Measured 2026-12-26: the Ghoul Male's kit, exported from Blender 5.2 untouched and built by this recipe, moves every
+  joint within 2% of its height of the shipped motion (Blender resamples at 30 frames a second). The serpent as an
+  artist's rig went through `make`, export and `check` to a built creature.
+- Two things Blender writes that the writers now read: joint indices as bytes (under 256 bones), and a channel that
+  never moves as two STEP keys.
+
 **From nothing shipped.** `examples/serpent/build_serpent.py` makes a whole creature in code: a 19-bone skeleton (a
 root, a tail of eight bones, a neck of five, a head and a jaw), a skinned mesh, a scale texture, and the nine clips the
 Ghoul Male has, each animated for a snake: the idle sways and breathes, the walk throws waves down the body, the

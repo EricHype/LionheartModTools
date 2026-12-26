@@ -78,11 +78,11 @@ def gltf_channels(gltf: dict, bin_data: bytes, animation: str | None):
         if interp == "CUBICSPLINE":
             raise ValueError("CUBICSPLINE channels are not supported; export with linear interpolation (Blender's "
                              "default 'Always Sample Animations' does)")
-        if interp == "STEP":                                 # hold each value until the next key
-            t2, v2 = [], []
+        if interp == "STEP":                                 # hold each value until just before the next key
+            t2, v2 = [], []                                  # (Blender writes an unmoving channel as two STEP keys)
             for i, (t, v) in enumerate(zip(times, values)):
-                if i:
-                    t2.append(t)
+                if i and list(values[i - 1]) != list(v):
+                    t2.append(t - min(1e-4, (t - times[i - 1]) / 2))
                     v2.append(values[i - 1])
                 t2.append(t)
                 v2.append(v)

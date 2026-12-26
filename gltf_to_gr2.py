@@ -28,7 +28,8 @@ import math
 import gr2_format as gf
 from gr2_to_gltf import field, fields, flat, _group_repeated_records, mat3_mul, FLOAT, UNSIGNED_SHORT, UNSIGNED_INT
 
-_COMP_FMT = {FLOAT: "f", UNSIGNED_SHORT: "H", UNSIGNED_INT: "I"}
+_COMP_FMT = {FLOAT: "f", UNSIGNED_SHORT: "H", UNSIGNED_INT: "I",
+             5121: "B", 5120: "b", 5122: "h"}   # bytes: Blender writes JOINTS_0 so for under 256 bones
 _TYPE_N = {"SCALAR": 1, "VEC2": 2, "VEC3": 3, "VEC4": 4, "MAT4": 16}
 
 
