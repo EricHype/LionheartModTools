@@ -16,9 +16,15 @@ What E0 established and this relies on (docs/enemy-editor-e0.md):
 
 * `Model=Characters/Monsters/X` names `Cache/Models/.../X.mdl16`, whose length-prefixed
   `Models3D/...` paths are the mesh and the animation clips.
-* A sequence name a creature calls picks a clip whose name equals it or starts with it. A
-  model swap is safe only if every called sequence still finds a clip; the Horse, which calls
-  `Attack` on a model with only Death/Idle/Walk, is the cautionary case.
+* A sequence name a creature calls picks a clip whose name equals it, or is it followed by a
+  number (`Attack` finds `Attack01`). Not any longer name: `Attack` on the Hired Goon's
+  `AttackOneHanded01` drew the engine's GRANNY MODEL placeholder (seen in game 2026-12-25), and
+  of the 1,933 sequence names shipped cans call, 1,492 match exactly, 325 by name and number and
+  none any other way. A model swap is safe only if every called sequence still finds a clip;
+  the Horse, which calls `Attack` on a model with only Death/Idle/Walk, is the cautionary case.
+* A creature can name a bone of its model, most often the one a spell or arrow leaves from
+  (`Parents Bone Launch Location=Bip01 R Hand`, 85 shipped uses). A model with its own
+  skeleton (gr2_rig_writer.py, gr2_extend.py) may not have it, so a swap checks bones too.
 * Tough and Super are separate creatures chosen by spawner groups, not by difficulty.
 
 Races are shared (87 of 351, up to 8 creatures; the Horse uses the Gray Wolf's), so editing
@@ -119,7 +125,22 @@ class ModelInfo:
 
     def finds(self, sequence: str) -> bool:
         s = sequence.strip().lower()
-        return any(c.lower() == s or c.lower().startswith(s) for c in self.clip_names)
+        return any(c.lower() == s or re.fullmatch(re.escape(s) + r"\d+", c.lower()) for c in self.clip_names)
+
+
+def model_bones(lib: Library, info: ModelInfo) -> set[str] | None:
+    """The bone names of a model's skeleton, or None when its mesh file cannot be read."""
+    if not info.mesh or not lib.exists("Resources/" + info.mesh + ".MODEL.GR2"):
+        return None
+    import gr2_format as gf
+    from gr2_to_gltf import field as gfield, _group_repeated_records
+    try:
+        doc = gf.GrannyFile.load_from_bytes(lib.read("Resources/" + info.mesh + ".MODEL.GR2"))
+        model = gfield(doc.root_elements, "Models").value[0]
+        bones = gfield(gfield(model, "Skeleton").value, "Bones").value
+        return {gfield(r, "Name").value for r in _group_repeated_records(bones, ["Name", "ParentIndex"])}
+    except Exception:
+        return None
 
 
 def model_info(lib: Library, ref: str) -> ModelInfo:
@@ -141,11 +162,14 @@ def model_info(lib: Library, ref: str) -> ModelInfo:
 
 def creature_models(lib: Library) -> list[str]:
     """Every character model a creature could wear: the .mdl16 files under
-    Cache/Models/Characters that name a mesh."""
+    Cache/Models/Characters that name a mesh. A `<name> Rig` beside a `<name>` is left out: it is
+    the skeleton gr2_extend.py builds on the way to `<name>`, wearing the template's mesh."""
     out = []
     for n in lib.names():
         if n.startswith("Cache/Models/Characters/") and n.lower().endswith(".mdl16"):
             out.append(n[len("Cache/Models/"):-len(".mdl16")])
+    low = {m.lower() for m in out}
+    out = [m for m in out if not (m.lower().endswith(" rig") and m.lower()[:-4] in low)]
     return sorted(out, key=str.lower)
 
 
@@ -381,6 +405,26 @@ class Creature:
                     out.append(v.strip())
         return out
 
+    def bones_used(self) -> list[str]:
+        """Every bone of its model the creature names (on itself and its weapons)."""
+        out = []
+        for n in walk(self.entity):
+            for _k, v in n.fields:
+                if isinstance(v, str) and (v.strip() == "Bip01" or v.strip().startswith("Bip01 ")) \
+                        and v.strip() not in out:
+                    out.append(v.strip())
+        return out
+
+    def missing_bones(self, model_ref: str | None = None) -> list[str]:
+        used = self.bones_used()
+        if not used:
+            return []
+        have = model_bones(self.lib, model_info(self.lib, model_ref or self.model))
+        if have is None:
+            return []                        # no mesh: missing_sequences already says so
+        have = {b.lower() for b in have}
+        return [b for b in used if b.lower() not in have]
+
     def missing_sequences(self, model_ref: str | None = None) -> list[str]:
         info = model_info(self.lib, model_ref or self.model)
         if not info.exists:
@@ -396,6 +440,11 @@ class Creature:
             raise ItemError(f"{model_ref.rsplit('/', 1)[-1]} has no animation for: "
                             + ", ".join(missing) + ". The creature would freeze or fall back "
                             "to another model when it needs one.")
+        bones = self.missing_bones(model_ref)
+        if bones and not force:
+            raise ItemError(f"{model_ref.rsplit('/', 1)[-1]} has no bone called "
+                            + ", ".join(bones) + ", which this creature launches or attaches "
+                            "from. Pick another model, or change the creature's attack first.")
         self.entity.set("Model", model_ref)
 
     # -- stats (the race) ---------------------------------------------------------
@@ -604,6 +653,10 @@ class Creature:
         missing = self.missing_sequences()
         if missing:
             out.append(f"Its model has no animation for: {', '.join(missing)}.")
+        bones = self.missing_bones()
+        if bones:
+            out.append(f"Its model has no bone called {', '.join(bones)}, which it launches or "
+                       "attaches from.")
         if self.race is None:
             out.append(f"Its race {self.race_ref} does not exist.")
         else:

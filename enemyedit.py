@@ -158,9 +158,13 @@ class ModelPicker(QDialog):
         if not info.mesh:
             self.verdict.setText("This model has no mesh the editor can find.")
             return
+        bones = [] if missing else self.creature.missing_bones(ref)
         if missing:
             self.verdict.setText(f"<b>Can't use:</b> it has no animation for "
                                  f"{', '.join(missing)}, which this creature needs.")
+        elif bones:
+            self.verdict.setText(f"<b>Can't use:</b> it has no bone called {', '.join(bones)}, "
+                                 f"which this creature launches or attaches from.")
         else:
             self.verdict.setText(f"OK: it has every animation this creature uses "
                                  f"({len(info.clips)} in all).")

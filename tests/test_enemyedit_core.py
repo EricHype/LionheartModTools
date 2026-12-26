@@ -80,7 +80,12 @@ class EnemyCoreTests(unittest.TestCase):
         self.assertEqual(info.mesh, "Models3D/Enemies/Wolves/Gray Wolf/GrayWolf")
         self.assertIn("Attack01", info.clip_names)
         self.assertEqual(info.scaling, "0.28")
-        self.assertTrue(info.finds("Attack"))           # prefix: Attack -> Attack01
+        self.assertTrue(info.finds("Attack"))           # name and number: Attack -> Attack01
+        self.assertFalse(info.finds("Att"))             # not any shorter start
+        goon = e.ModelInfo("x", clips=["a/AttackOneHanded01", "a/Idle"])
+        self.assertFalse(goon.finds("Attack"))          # drew GRANNY MODEL in game
+        self.assertTrue(goon.finds("AttackOneHanded"))
+        self.assertTrue(goon.finds("idle"))
         w = self.wolf()
         self.assertEqual(w.missing_sequences(HORSE_MODEL), ["Attack"])
         with self.assertRaises(ic.ItemError):
@@ -91,6 +96,26 @@ class EnemyCoreTests(unittest.TestCase):
                          ["-Model=Characters/Monsters/Wolf Gray", f"+Model={BEAR_MODEL}"])
         with self.assertRaises(ic.ItemError):
             w.set_model("Characters/Monsters/No Such Thing")
+
+    def test_bone_check(self):
+        """a launch bone the new model lacks blocks the swap; the shipped creatures all pass"""
+        w = self.wolf()
+        self.assertEqual(w.bones_used(), [])
+        self.assertEqual(w.missing_bones(HORSE_MODEL), [])
+        launcher = w.entity.fields
+        w.entity.fields = launcher + [("Parents Bone Launch Location", "Bip01 L Wing")]
+        self.assertEqual(w.bones_used(), ["Bip01 L Wing"])
+        self.assertEqual(w.missing_bones(), ["Bip01 L Wing"])          # no shipped wolf has wings (its legs are Biped arms: it has R Hand)
+        self.assertTrue(any("no bone called Bip01 L Wing" in p for p in w.problems()))
+        with self.assertRaisesRegex(ic.ItemError, "no bone called"):
+            w.set_model(BEAR_MODEL)
+        w.entity.fields = launcher + [("Parents Bone Launch Location", "Bip01 Head")]
+        self.assertEqual(w.missing_bones(), [])
+        self.assertIn("Bip01 Head", e.model_bones(self.lib, e.model_info(self.lib, w.model)))
+
+    def test_rig_beside_its_model_is_not_listed(self):
+        names = [m.lower() for m in e.creature_models(self.lib)]
+        self.assertFalse(any(m.endswith(" rig") and m[:-4] in names for m in names))
 
     def test_stat_edits_are_one_line(self):
         w = self.wolf()

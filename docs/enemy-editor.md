@@ -81,9 +81,16 @@ After that it's instant.
 - **Model:**
   - its model, its animations (click one to play it), and the animations this creature
     uses;
-  - **Change the model...** lists every creature model. It only lets you pick one that has
-    every animation this creature uses: the game's unused Horse calls an attack its model
-    doesn't have, and that kind of mismatch breaks a creature.
+  - **Change the model...** lists every creature model, including ones your mod adds. It
+    only lets you pick one that has every animation this creature uses: the game's unused
+    Horse calls an attack its model doesn't have, and that kind of mismatch breaks a creature.
+    An animation counts if its name is the one asked for, or that name and a number (`Attack`
+    finds `Attack01`), not any longer name: `Attack` on `AttackOneHanded01` shows the game's
+    GRANNY MODEL placeholder;
+  - it also checks bones. A creature that casts or shoots names the bone its spell or arrow
+    leaves from, usually `Bip01 R Hand`. A model with its own skeleton, such as a serpent,
+    may not have one, so the editor won't put an archer on it. The halfway `... Rig` model
+    `gr2_extend.py` leaves beside a new one is not listed.
 
 **Shared stats.** Many creatures share their stats with others: the Gray Wolf's are also
 the Horse's. Before your first stat change, the editor asks whether to give the creature
