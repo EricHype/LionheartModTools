@@ -16,6 +16,7 @@ the creature cloned by enemyedit_core and summoned from Raymundo's test menu) re
 from __future__ import annotations
 
 import json
+import math
 import struct
 import sys
 import tempfile
@@ -29,6 +30,7 @@ sys.path.insert(0, str(ROOT))
 import gr2_fit as fit  # noqa: E402
 import gr2_format as gf  # noqa: E402
 import model_manifest as mm  # noqa: E402
+import reproportion as rp  # noqa: E402
 import png_io  # noqa: E402
 from canedit_core import default_vanilla_dat  # noqa: E402
 from gr2_to_gltf import _group_repeated_records, field, flat  # noqa: E402
@@ -218,8 +220,12 @@ class FitTest(unittest.TestCase):
     def test_build_lays_out_a_creature(self):
         mod = self.dir / "mod"
         (mod / "files").mkdir(parents=True)
-        (mod / "mod.json").write_text("{}")
+        (mod / "mod.json").write_text(json.dumps({"id": "t", "files": []}, indent=2))
         fit.build(THUG, "Characters/Monsters/Undead/Grave Ghoul", self.zup, mod, up="z")
+        self.assertEqual(sorted(json.loads((mod / "mod.json").read_text())["files"]),
+                         ["Cache/Models/Characters/Monsters/Undead/Grave Ghoul.mdl16",
+                          "Resources/Models3D/Fitted/Grave Ghoul/Thug Boss.MODEL.GR2",
+                          "Resources/Models3D/Fitted/Grave Ghoul/Thug Boss.MODEL.TXT"])
         folder = mod / "files/Resources/Models3D/Fitted/Grave Ghoul"
         self.assertTrue((folder / "Thug Boss.MODEL.GR2").is_file())
         with zipfile.ZipFile(DAT) as z:
@@ -229,6 +235,24 @@ class FitTest(unittest.TestCase):
         info = mm.describe(info_raw)
         self.assertEqual(info["model"], "Models3D/Fitted/Grave Ghoul/Thug Boss")
         self.assertEqual([v for s, v, _ in mm.slots(info_raw) if s == "Body" and v], ["Thug Boss"])
+
+    def test_build_onto_a_creature_in_the_mod(self):
+        """A template the mod itself holds (as reproportion.py writes one) is read from the mod, not the archive."""
+        mod = self.dir / "mod2"
+        (mod / "files").mkdir(parents=True)
+        (mod / "mod.json").write_text(json.dumps({"id": "t", "files": []}, indent=2))
+        rp.build(THUG, "Characters/Monsters/Thugs/Long Thug", [("Bip01 ? Forearm", 1.5)], mod)
+        fit.build("Characters/Monsters/Thugs/Long Thug", "Characters/Monsters/Thugs/Long Thug Fitted", self.zup, mod,
+                  up="z")
+        def forearm(raw):
+            w = fit.Template(raw).world
+            return math.dist(w["Bip01 L UpperArm"], w["Bip01 L Forearm"])
+        with zipfile.ZipFile(DAT) as z:
+            plain = forearm(z.read(THUG_GR2))
+        built = forearm((mod / "files/Resources/Models3D/Fitted/Long Thug Fitted/Thug Boss.MODEL.GR2").read_bytes())
+        self.assertAlmostEqual(built / plain, 1.5, places=2)
+        info = mm.describe((mod / "files/Cache/Models/Characters/Monsters/Thugs/Long Thug Fitted.mdl16").read_bytes())
+        self.assertTrue(all(a.startswith("Models3D/Reproportioned/Long Thug/") for a in info["animations"]))
 
     def test_two_meshes_are_refused(self):
         j = json.loads(self.zup.read_text())

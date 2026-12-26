@@ -558,7 +558,9 @@ SCALE_BONES = {   # reproportion.py scales a bone's offset from its parent, so a
 
 
 def scale_args(fs: dict, skel) -> list[str]:
-    """--scale arguments for reproportion.py from the flagged factors. Both sides alike -> one '?' glob."""
+    """--scale arguments for reproportion.py from the flagged factors. Both sides alike -> one '?' glob; one side
+    flagged and its mirror not compared at all (merged, or its tip missed) -> both sides too, as bodies are symmetric
+    and a lopsided skeleton is never what was meant."""
     out, done = [], set()
     flagged = {g: f for g, (f, bad) in fs.items() if bad}
     for g, f in sorted(flagged.items()):
@@ -567,9 +569,12 @@ def scale_args(fs: dict, skel) -> list[str]:
         kind = g.split()[-1]
         side = g.split()[0] if " " in g else ""
         other = {"L": "R", "R": "L"}.get(side)
-        if other and f"{other} {kind}" in flagged and abs(flagged[f"{other} {kind}"] - f) <= 0.1:
-            side, f = "?", round((f + flagged[f"{other} {kind}"]) / 2, 2)
-            done.add(f"{other} {kind}")
+        mirror = f"{other} {kind}" if other else None
+        if mirror and mirror in flagged and abs(flagged[mirror] - f) <= 0.1:
+            side, f = "?", round((f + flagged[mirror]) / 2, 2)
+            done.add(mirror)
+        elif mirror and mirror not in fs:
+            side = "?"
         for b in SCALE_BONES.get(kind, ()):
             glob = f"Bip01 {side} {b}" if side else f"Bip01 {b}"
             out.append(f'--scale "{glob}={f}"')

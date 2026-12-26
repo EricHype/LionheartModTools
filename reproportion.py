@@ -301,7 +301,20 @@ def build(template: str, new_path: str, specs: list[tuple[str, float]], mod: Pat
     mpath.parent.mkdir(parents=True, exist_ok=True)
     mpath.write_bytes(new_manifest)
     log += mlog
+    n = register_written(mod, [*out_dir.iterdir(), mpath])
+    if n:
+        log.append(f"mod.json: {n} files added to its list")
     return log
+
+
+def register_written(mod: Path, paths) -> int:
+    """Add written files to the mod's mod.json, if it has one, so modmanager packs them. -> how many were added."""
+    from canedit_core import register_in_mod_json
+    mod = Path(mod)
+    if not (mod / "mod.json").is_file():
+        return 0
+    files = mod / "files"
+    return sum(register_in_mod_json(mod, Path(p).relative_to(files).as_posix()) for p in paths if Path(p).is_file())
 
 
 def main(argv=None):

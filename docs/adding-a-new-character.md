@@ -287,7 +287,8 @@ walked there too.
        python routecheck.py check ghoul_rebaked.gltf
 
    It answers shipped fit (go on to step 5 with the skeleton it names), reproportion (Recipe D with the `--scale`
-   arguments it prints, then step 5 onto the new model), or new skeleton (Recipe F): a limb no shipped bones reach, such
+   arguments it prints into the same mod, then step 5 with the new model's path as the template: `gr2_fit.py` reads
+   it from the mod), or new skeleton (Recipe F): a limb no shipped bones reach, such
    as wings, a tail or a second pair of arms. `docs/route-check.md` says how it decides and what it cannot see. The
    ghoul reads as a shipped fit on the shipped humanoids.
 5. **Fit and build:**

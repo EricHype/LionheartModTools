@@ -187,6 +187,12 @@ class Factors(unittest.TestCase):
         fs = rc.factors({"tail": 0.06, "L arm": 0.4, "R arm": 0.4}, 0.5, {"tail": 0.08, "L arm": 0.4, "R arm": 0.4}, 0.5)
         self.assertFalse(fs["tail"][1])                       # x0.75, but only 0.02 heights
 
+    def test_an_uncompared_mirror_scales_both_sides(self):
+        self.assertEqual(rc.scale_args({"L arm": (1.5, True)}, None),
+                         ['--scale "Bip01 ? Forearm=1.5"', '--scale "Bip01 ? Hand=1.5"'])
+        self.assertEqual(rc.scale_args({"L arm": (1.5, True), "R arm": (1.0, False)}, None),
+                         ['--scale "Bip01 L Forearm=1.5"', '--scale "Bip01 L Hand=1.5"'])
+
     def test_a_head_is_shown_but_never_flagged(self):
         fs = rc.factors({"head": 0.3, "L arm": 0.4, "R arm": 0.4}, 0.5, {"head": 0.1, "L arm": 0.4, "R arm": 0.4}, 0.5)
         self.assertEqual(fs["head"], (3.0, False))
@@ -195,7 +201,7 @@ class Factors(unittest.TestCase):
         sk = rc.Skeleton(refs=["t"], world=WORLD, parent=PARENT, lo=[-1, -1, 0], hi=[1, 1, 2])
         self.assertEqual(rc.scale_args({"L arm": (1.5, True), "R arm": (1.46, True), "head": (1.0, False)}, sk),
                          ['--scale "Bip01 ? Forearm=1.48"', '--scale "Bip01 ? Hand=1.48"'])
-        self.assertEqual(rc.scale_args({"L leg": (1.3, True)}, sk),
+        self.assertEqual(rc.scale_args({"L leg": (1.3, True), "R leg": (1.0, False)}, sk),
                          ['--scale "Bip01 L Calf=1.3"', '--scale "Bip01 L Foot=1.3"'])
 
 

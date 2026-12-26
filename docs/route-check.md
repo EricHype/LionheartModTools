@@ -12,8 +12,23 @@ The mesh goes in as `gr2_fit.py` takes it: one mesh, Z up, front -Y (a Y-up Blen
 | Route | Means | Next |
 |---|---|---|
 | shipped fit | a shipped skeleton's bones reach every limb, at about the same lengths | `gr2_fit.py build` (Recipe G) |
-| reproportion | the nearest skeleton has the right limbs at the wrong lengths | `reproportion.py` with the printed `--scale` arguments (Recipe D), then Recipe G onto the result |
+| reproportion | the nearest skeleton has the right limbs at the wrong lengths | `reproportion.py` with the printed `--scale` arguments (Recipe D), then Recipe G onto the result (below) |
 | new skeleton | a limb no close skeleton's bones reach, or a body plan nothing shipped has | `gr2_rig_writer.py` (Recipe F), starting from the skeleton named |
+
+For the reproportion route, both steps write into the same mod, and `gr2_fit.py build` reads its template from that
+mod before the game's archive, so it fits onto the stretched skeleton and its stretched clips:
+
+    python reproportion.py "Characters/Monsters/Thugs/Hired Goon Sword" "Characters/Monsters/Thugs/Long Rig" \
+        --scale "Bip01 ? Forearm=1.5" --scale "Bip01 ? Hand=1.5" --mod mods/my-mod
+    python gr2_fit.py build "Characters/Monsters/Thugs/Long Rig" "Characters/Monsters/Thugs/Long Ghoul" \
+        mesh.glb --mod mods/my-mod
+
+(`--template-mod` names another mod that holds the template.) Both add what they write to `mod.json`. Proven in game
+2026-12-25: the generated ghoul with its arms stretched x1.8, built onto the Ghoul Male reproportioned to arms x1.5,
+spawned from Raymundo's test menu, walked, swung its long arms and killed the player in four hits.
+
+When one arm is flagged and the other could not be compared at all, the `--scale` arguments cover both sides
+(`Bip01 ? ...`): bodies are symmetric, and a lopsided skeleton is never what was meant.
 
 It checks shape only. Whether the creature looks like it belongs in Lionheart is the art check's lineup
 (`artcheck.py`, `docs/art-check.md`), and that judgement is the user's.

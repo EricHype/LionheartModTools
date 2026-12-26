@@ -669,32 +669,50 @@ def fit(template_raw: bytes, mesh_path: Path, up: str = "y", turn: float = 0.0, 
     return doc.to_bytes(), log
 
 
-def build(template: str, new_path: str, mesh_path: Path, mod: Path, folder: str | None = None,
-          dat: str | None = None, **fit_args) -> list[str]:
-    """Write a new creature model into `mod`: the fitted MODEL.GR2 and its sidecar under the template's file name in
-    `folder`, and a manifest at Cache/Models/<new_path>.mdl16. Returns a log."""
+def template_files(template: str, dat: str | None = None, mod: Path | None = None) -> tuple[bytes, dict, bytes, bytes | None]:
+    """The template creature's manifest, its description, model and sidecar, read as the game would: from `mod`'s
+    files/ if it has them (a creature reproportion.py or this tool made), else from the vanilla archive."""
     from canedit_core import default_vanilla_dat
+    from icontool import Library
+    lib = Library(Path(dat) if dat else default_vanilla_dat(),
+                  mod if mod is not None and (Path(mod) / "files").is_dir() else None)
+    rel = f"Cache/Models/{template}.mdl16"
+    if not lib.exists(rel):
+        raise FileNotFoundError(f"no {rel} in {'the mod or ' if lib.mod else ''}the vanilla archive")
+    manifest = lib.read(rel)
+    info = mm.describe(manifest)
+    model = lib.read(f"Resources/{info['model']}.MODEL.GR2")
+    side = f"Resources/{info['model']}.MODEL.TXT"
+    return manifest, info, model, lib.read(side) if lib.exists(side) else None
+
+
+def build(template: str, new_path: str, mesh_path: Path, mod: Path, folder: str | None = None,
+          dat: str | None = None, template_mod: Path | None = None, **fit_args) -> list[str]:
+    """Write a new creature model into `mod`: the fitted MODEL.GR2 and its sidecar under the template's file name in
+    `folder`, and a manifest at Cache/Models/<new_path>.mdl16. The template may be a shipped creature or one in a mod
+    (template_mod, default `mod` itself): a creature reproportion.py made, so its stretched skeleton and clips are used.
+    Returns a log."""
     mod = Path(mod)
     if not (mod / "mod.json").is_file():
         raise ValueError(f"{mod} has no mod.json, so it is not a mod folder")
-    z = zipfile.ZipFile(dat or default_vanilla_dat())
-    low = {n.lower(): n for n in z.namelist()}
-    manifest = mm.read_manifest(template, dat)
-    info = mm.describe(manifest)
+    manifest, info, model, side = template_files(template, dat, template_mod or mod)
     leaf = info["model"].rsplit("/", 1)[1]
     folder = (folder or f"Models3D/Fitted/{new_path.rsplit('/', 1)[1]}").strip("/")
     out_dir = mod / "files" / "Resources" / folder
-    raw, log = fit(z.read(low[f"resources/{info['model']}.model.gr2".lower()]), mesh_path, **fit_args)
+    raw, log = fit(model, mesh_path, **fit_args)
     out_dir.mkdir(parents=True, exist_ok=True)
     (out_dir / f"{leaf}.MODEL.GR2").write_bytes(raw)
-    side = low.get(f"resources/{info['model']}.model.txt".lower())
     if side:
-        (out_dir / f"{leaf}.MODEL.TXT").write_bytes(z.read(side))       # unchanged
+        (out_dir / f"{leaf}.MODEL.TXT").write_bytes(side)       # unchanged
     new_manifest, mlog = mm.clone(manifest, new_path, f"{folder}/{leaf}")
     mp = mod / "files" / "Cache" / "Models" / f"{new_path}.mdl16"
     mp.parent.mkdir(parents=True, exist_ok=True)
     mp.write_bytes(new_manifest)
     log += mlog
+    from reproportion import register_written
+    n = register_written(mod, [out_dir / f"{leaf}.MODEL.GR2", out_dir / f"{leaf}.MODEL.TXT", mp])
+    if n:
+        log.append(f"mod.json: {n} files added to its list")
     log.append(f"wrote {out_dir / (leaf + '.MODEL.GR2')} and {mp}")
     log.append(f"next: in the enemy editor, make a new enemy from a creature that uses {template} and set its model "
                f"to {new_path}")
@@ -706,7 +724,8 @@ def main(argv=None):
     sub = ap.add_subparsers(dest="cmd", required=True)
     for name in ("fit", "build"):
         p = sub.add_parser(name)
-        p.add_argument("template", help="Characters/... path of the shipped creature whose skeleton and clips to use")
+        p.add_argument("template", help="Characters/... path of the creature whose skeleton and clips to use: shipped, "
+                                        "or in a mod (a reproportioned one)")
         if name == "build":
             p.add_argument("new_path", help="Characters/... path for the new creature's model")
         p.add_argument("mesh", type=Path, help=".glb or .gltf with one mesh")
@@ -726,21 +745,20 @@ def main(argv=None):
         p.add_argument("--height", type=float, help="height to scale the mesh to, in model units (default: the template body's, which counts hair, crests and horns)")
         p.add_argument("--weights", choices=("bones", "template"), default="bones",
                        help="bones: the two nearest bones; template: copy the template mesh's own weights")
+        p.add_argument("--template-mod", type=Path,
+                       help="mod folder holding the template, if it is not shipped (build: default --mod)")
         p.add_argument("--dat")
     a = ap.parse_args(argv)
     kw = dict(up=a.up, turn=a.turn, warp_limbs=not a.no_warp, body=a.body, texture=a.texture,
               texture_size=a.texture_size, height=a.height, weights=a.weights,
               smooth_passes=a.smooth)
     if a.cmd == "fit":
-        from canedit_core import default_vanilla_dat
-        z = zipfile.ZipFile(a.dat or default_vanilla_dat())
-        low = {n.lower(): n for n in z.namelist()}
-        info = mm.describe(mm.read_manifest(a.template, a.dat))
-        raw, log = fit(z.read(low[f"resources/{info['model']}.model.gr2".lower()]), a.mesh, **kw)
+        _, _, model, _ = template_files(a.template, a.dat, a.template_mod)
+        raw, log = fit(model, a.mesh, **kw)
         a.out.write_bytes(raw)
         log.append(f"wrote {a.out}")
     else:
-        log = build(a.template, a.new_path, a.mesh, a.mod, a.folder, a.dat, **kw)
+        log = build(a.template, a.new_path, a.mesh, a.mod, a.folder, a.dat, a.template_mod, **kw)
     print("\n".join(log))
 
 
