@@ -285,7 +285,10 @@ it, `--still` turns it off. It is procedural, not authored: the same sway whatev
 - **The creature's can must ask for clips the template has.** A name that matches no clip draws GRANNY MODEL on every
   swing and deals no damage. It is not a plain prefix match: the Hired Goon's swings are `AttackOneHanded01` to `03`,
   and a can saying `Attack` drew the placeholder until it said `AttackOneHanded`, as the shipped Goon cans do (seen in
-  game 2026-12-25; the rule behind it is not known). Make the enemy in the editor from a creature that uses the
+  game 2026-12-25). The same `Attack` does find the Ghoul Male's `Attack01` and `Attack02` (the serpent below), so it
+  is the name, or the name plus a number, not any name that starts with it. The shipped cans agree: of 1,933
+  sequence names they call, 1,492 match a clip exactly, 325 by name and number, none any other way. The enemy editor
+  checks this rule when you change a creature's model. Make the enemy in the editor from a creature that uses the
   template, as `gr2_fit.py` says, and this holds.
 - **The template's other meshes stay**, as in Recipe G: the ghoul on the Hired Goon wore the Goon's head, gloves and
   boots over its own body.
@@ -293,10 +296,31 @@ it, `--still` turns it off. It is procedural, not authored: the same sway whatev
   Raymundo's test menu, walked and killed the player in four hits, with the tail's 37 vertices all on the tail bones.
   Built again with the motion, it spawned and fought the same way. Seen from the bot's camera, a dark shape by its hips
   sits somewhere different in each frame, which fits a swaying tail; the camera is too far to show the sway itself.
-  One run in between showed no ghoul at all, and the same build summoned normally when run again, so the summon itself
-  can fail now and then: rerun a missing creature once before blaming the build.
+  One run in between showed no ghoul at all. That was the test menu, not the build: it summoned with
+  `Random Location Delta=300`, which can put the creature off screen or somewhere it cannot walk out of, and nothing
+  shipped spreads a summon by more than 100. The editors use 80 now, the commonest shipped value.
 - Clips can carry track groups for lights left in the export (86 of 1,638 shipped clips, the Thug Boss's among them);
   the writer edits the `Bip01` group, which is always there and always first, and leaves the rest.
+
+**From nothing shipped.** `examples/serpent/build_serpent.py` makes a whole creature in code: a 19-bone skeleton (a
+root, a tail of eight bones, a neck of five, a head and a jaw), a skinned mesh, a scale texture, and the nine clips the
+Ghoul Male has, each animated for a snake: the idle sways and breathes, the walk throws waves down the body, the
+strikes rear back and lunge with the jaw open at the moment the Ghoul's sidecar fires the hit (28% of `Attack01`, 73%
+of `Attack02`), and the death rolls it onto its side. The Ghoul supplies only the container (file layout, material
+slot, sidecars and their triggers); none of its bones, vertices or motion survive.
+
+    python examples/serpent/build_serpent.py out
+    python gr2_rig_writer.py build "Characters/Monsters/Undead/Ghoul Male" "Characters/Monsters/Serpent" out/serpent.gltf \
+        --mod mods/my-mod --texture out/serpent.png
+
+`--texture` replaces the body's texture with a PNG, encoded as `gr2_fit.py` does; without it the template's stays.
+The glTF is written in the game's axes (Z up, facing -Y), the way `gr2_to_gltf.py` exports. Size it against the
+template: the rig writer does not rescale, and the first serpent was three Ghoul-heights long; the example is at 0.7.
+
+- Proven in game 2026-12-25: built over the test mod's Grave Ghoul and summoned, it came out beside the player, turned
+  to face them and killed them in three strikes (13, 9, 11) with the can's `Sequence Name=Attack`; its tail took a
+  different curve in each frame. `tests/test_serpent.py`.
+- It reads dark in the game: the texture is a dark olive and the engine lights it less than the Blender preview.
 
 ## Recipe G — a generated or downloaded mesh on a shipped creature
 

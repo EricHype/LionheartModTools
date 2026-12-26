@@ -95,7 +95,9 @@ def give_block(it: TestItem) -> list[str]:
 # The developers' own "companion" cheat summons a creature beside the player this way
 # (Resources/Cheat Code Scripts/Give Companion.Cheat.txt). In a reply, $Instigator is the
 # player. Unproven inside a conversation until checked in the game (docs/enemy-editor-e0.md).
-SUMMON_SPREAD = "300"
+# 80 is the commonest spread in the shipped data and nothing ships above the cheat's 100: at 300 the creature
+# could land off screen or somewhere it could not walk out of, and two summon runs in three showed nothing.
+SUMMON_SPREAD = "80"
 
 
 def summon_block(it: TestItem) -> list[str]:

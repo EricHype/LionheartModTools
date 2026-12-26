@@ -194,8 +194,9 @@ def write_model(template: bytes, gltf: dict, bin_data: bytes) -> tuple[bytes, di
 
 def build(template: str, new_path: str, rig: Path, mod: Path, folder: str | None = None, dat: str | None = None,
           footprint_scale: float | None = None, clip_map: dict[str, str] | None = None,
-          template_mod: Path | None = None) -> list[str]:
-    """The template may be shipped or in a mod (template_mod, default `mod`): files are read as the game would."""
+          template_mod: Path | None = None, texture: Path | None = None) -> list[str]:
+    """The template may be shipped or in a mod (template_mod, default `mod`): files are read as the game would.
+    texture: a PNG for the body's diffuse texture (else the template's stays), encoded as gr2_fit.py does."""
     from gr2_fit import library
     mod = Path(mod)
     lib = library(dat, template_mod or mod)
@@ -219,13 +220,23 @@ def build(template: str, new_path: str, rig: Path, mod: Path, folder: str | None
         raise ValueError(f"the glTF has no animation for template clips {missing}; have {sorted(by_name)}. "
                          f"Name them to match, or use --map TEMPLATE=ANIMATION")
     model, rep = write_model(read(f"Resources/{info['model']}.MODEL.GR2"), gltf, bin_data)
+    tex_log = []
+    if texture:
+        import gr2_fit
+        index = gr2_fit.Template(model).texture_index()
+        if index is None:
+            raise ValueError("the template's body mesh has no diffuse texture to replace")
+        doc = Gr2Doc(model)
+        r = gr2_fit._texture(doc, index, Path(texture).read_bytes(), None)
+        model = doc.to_bytes()
+        tex_log.append(f"texture {index} set to {r['width']}x{r['height']} from {Path(texture).name}")
     out_dir.mkdir(parents=True, exist_ok=True)
     (out_dir / f"{model_leaf}.MODEL.GR2").write_bytes(model)
     side = f"Resources/{info['model']}.MODEL.TXT"
     if lib.exists(side):
         (out_dir / f"{model_leaf}.MODEL.TXT").write_bytes(read(side))
     log = [f"model: {rep['bones']} bones; " + "; ".join(f"{m['mesh']} {m['vertices']} vertices, {m['triangles']} "
-                                                        f"triangles" for m in rep["meshes"])]
+                                                        f"triangles" for m in rep["meshes"])] + tex_log
     for t_low, path in template_clips.items():
         a_leaf = path.rsplit("/", 1)[1]
         out, r = write_clip(read(f"Resources/{path}.ANIMATION.GR2"), gltf, bin_data, by_name[wanted[t_low]],
@@ -260,6 +271,7 @@ def main(argv=None):
     b.add_argument("--folder")
     b.add_argument("--footprint-scale", type=float)
     b.add_argument("--map", action="append", default=[], metavar="TEMPLATE=ANIMATION")
+    b.add_argument("--texture", type=Path, help="a PNG for the body's texture (default: keep the template's)")
     b.add_argument("--dat")
     a = ap.parse_args(argv)
     if a.cmd == "model":
@@ -269,7 +281,8 @@ def main(argv=None):
         print(f"{r['bones']} bones; " + "; ".join(f"{x['mesh']}: {x['vertices']} vertices" for x in r["meshes"]))
         return
     cmap = dict(s.split("=", 1) for s in a.map)
-    for line in build(a.template, a.new_path, a.rig, a.mod, a.folder, a.dat, a.footprint_scale, cmap):
+    for line in build(a.template, a.new_path, a.rig, a.mod, a.folder, a.dat, a.footprint_scale, cmap,
+                      texture=a.texture):
         print(line)
 
 

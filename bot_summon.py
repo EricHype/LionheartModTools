@@ -57,9 +57,12 @@ def prepare(base, x, y):
     (b.SAVES / (STEM + ".sav")).write_bytes(out)
 
 
+ZOOM = (250, 20, 590, 290)    # game pixels round the player (drawn about 420, 140 in the frames) that the close-ups keep
+
+
 def run(base="pybcnv2", reply=1, x=880.0, y=2150.0, seconds=25):
     prepare(base, x, y)
-    frames = []
+    frames, fr = [], None
     try:
         with b.keep_saves(), b.run("summon test-menu reply %d and watch" % reply, minutes=25):
             qa.start(STEM)
@@ -74,6 +77,7 @@ def run(base="pybcnv2", reply=1, x=880.0, y=2150.0, seconds=25):
                 b.choose(1, settle=4)           # [TEST] Show me the items I am testing.
                 qa.note("menu: %d replies" % len(b.replies()))
                 b.choose(reply, settle=0)
+                fr = b.frame()
                 t0 = time.time()
                 while time.time() - t0 < seconds:
                     frames.append((time.time() - t0, b.grab()))
@@ -87,6 +91,18 @@ def run(base="pybcnv2", reply=1, x=880.0, y=2150.0, seconds=25):
         path = qa.P / ("qa_summon_%02d.png" % k)
         b.png(str(path), w, h, rgb, 2)
         print("%s at %.1f s" % (path.name, t))
+        if fr:
+            close_up(qa.P / ("qa_summon_zoom_%02d.png" % k), w, rgb, fr)
+
+
+def close_up(path, w, rgb, fr):
+    """The area round the player at the screen's full resolution: the game has no zoom and draws 800x600 scaled up to
+    the screen, so this is as close as a camera gets; every pixel the game drew there, none resampled."""
+    x0, y0, s = fr
+    l, t, r, bt = (int(x0 + ZOOM[0] * s), int(y0 + ZOOM[1] * s), int(x0 + ZOOM[2] * s), int(y0 + ZOOM[3] * s))
+    rows = [rgb[(y * w + l) * 3:(y * w + r) * 3] for y in range(t, bt)]
+    import png_io
+    png_io.write_rgb(path, r - l, bt - t, b"".join(rows))
 
 
 if __name__ == "__main__":
