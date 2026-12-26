@@ -8,6 +8,9 @@ default install path) and skips without it. Writes only to temporary folders.
 Round trip measured 2026-12-26: the Ghoul Male's kit exported from Blender 5.2 and built by gr2_rig_writer moves
 every joint within 2% of its height of the shipped motion (Attack02 worst, 1.95 units of 107), from resampling the
 clips at 30 frames a second.
+
+In-game check, 2026-12-26: the serpent's kit, animated by examples/serpent/animate_kit.py, exported and imported, was
+summoned as a copy of the Ghoul Male and hit the player for 4 and 10.
 """
 from __future__ import annotations
 

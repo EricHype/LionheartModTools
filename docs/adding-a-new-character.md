@@ -321,6 +321,11 @@ markers move with it.
 - Measured 2026-12-26: the Ghoul Male's kit, exported from Blender 5.2 untouched and built by this recipe, moves every
   joint within 2% of its height of the shipped motion (Blender resamples at 30 frames a second). The serpent as an
   artist's rig went through `make`, export and `check` to a built creature.
+- Proven in game 2026-12-26: the serpent's kit on the Ghoul Male, animated in Blender (by
+  `examples/serpent/animate_kit.py`, keying each bone in its own rest frame as an artist's keys are), exported, and
+  imported through the enemy editor's code, was summoned as a copy of the Ghoul Male and hit the player for 4 and 10.
+  Seen from the game's camera, a tail lying on the ground and pointing away rises up the screen; its shadow beside it
+  on the ground is what tells it from a raised tail.
 - Two things Blender writes that the writers now read: joint indices as bytes (under 256 bones), and a channel that
   never moves as two STEP keys.
 
