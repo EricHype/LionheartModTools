@@ -116,9 +116,8 @@ Blender), as a `.glb` or `.gltf` file:
    - **new bones:** it has limbs no shipped skeleton has, such as a tail. Bones are added for them, and they sway in
      every animation;
    - **its own skeleton:** a file with a skeleton and animations is built as it is, on a creature whose animation
-     names it shares, which supplies when each strike lands. `blender_kit.py` makes the Blender file to animate it in:
-     every animation named and timed, with a marker where each strike lands (`docs/adding-a-new-character.md`,
-     Recipe F).
+     names it shares, which supplies when each strike lands. **Make a Blender kit...** on the Model card makes the
+     Blender file to animate it in (below).
 
    It suggests a creature that some enemy already uses, so the result can be worn. **Build it on** picks another,
    and **Size** scales it against that creature (1 is as tall). **Details** shows the full shape report.
@@ -133,6 +132,21 @@ from the Lava Troll wearing it was summoned from the test menu and killed the pl
 The model is saved under `Characters/Monsters/Imported/<name>`. A model with new bones or a stretched skeleton also
 leaves a `<name> Rig` beside it, which the model list hides. The command-line tools behind it are in
 `docs/adding-a-new-character.md` (Recipes F and G).
+
+## Animating a model in Blender
+
+**Make a Blender kit...** on the Model card makes a Blender file for animating a model that will be built on this
+creature's model. It lists the animations that model has, their lengths and the frames where something fires (STRIKE
+when a hit lands, LAUNCH when a spell or arrow leaves). Choose what to start from: the creature's own skeleton and
+animations, or your own rigged model (`.glb` or `.gltf`, standing up, facing -Y). Then press **Make it...** and save
+the file. It needs Blender 4.4 or later; the editor finds it in the usual place or asks you to.
+
+In the file, each action is one animation, already named and the right length, with a marker on the frame where each
+strike lands (the Action Editor shows them with View > Show Pose Markers). Animate, then export with File > Export >
+glTF 2.0, **+Y Up unticked** and animation mode **Actions**, and bring it in with **Import a model...**. The import
+checks the file first and says what's wrong if it can't be used: a missing animation, a root bone not called `Bip01`,
+a bone the creatures need to launch from, or a model exported lying down. The command-line version is
+`blender_kit.py` (`docs/adding-a-new-character.md`, Recipe F).
 
 ## Where it appears
 

@@ -168,5 +168,73 @@ class WizardTest(unittest.TestCase):
             win.close()
 
 
+    def test_wizard_refuses_a_rig_lying_down(self):
+        import enemyedit
+        from unittest import mock
+        app = QApplication.instance() or QApplication([])
+        with tempfile.TemporaryDirectory() as t:
+            t = Path(t)
+            mod = new_mod(t)
+            gl, _ = serpent.write(t / "src")
+            g = json.loads(gl.read_text())
+            for a in g["accessors"]:                 # as if exported with +Y Up ticked
+                if a["type"] == "VEC3" and "min" in a:
+                    lo, hi = a["min"], a["max"]
+                    a["min"], a["max"] = [lo[0], lo[2], -hi[1]], [hi[0], hi[2], -lo[1]]
+            gl.write_text(json.dumps(g))
+            win = enemyedit.EnemyWindow(DAT, mod)
+            dlg = enemyedit.ImportWizard(win, DAT, mod, win.entries)
+            dlg.file.setText(str(gl))
+            dlg.name.setText("Lying Serpent")
+            shown = []
+            with mock.patch.object(enemyedit.QMessageBox, "warning", lambda *a: shown.append(a[2])):
+                for step in (dlg._analyse, dlg._build):
+                    step()
+                    while dlg.worker is not None and dlg.worker.isRunning():
+                        app.processEvents()
+                        dlg.worker.wait(50)
+                    app.processEvents()
+            self.assertTrue(any("lying down" in m for m in shown), shown)
+            self.assertIsNone(dlg.new_ref)
+            self.assertFalse((mod / "files" / "Cache").exists())     # nothing written
+            win.close()
+
+
+@unittest.skipUnless(DAT.is_file() and HAVE_QT, "needs data.dat.vanilla.bak and PySide6")
+class KitDialogTest(unittest.TestCase):
+    def test_sheet_then_kit(self):
+        import blender_kit as kit
+        import enemyedit
+        from unittest import mock
+        from PySide6.QtCore import QSettings
+        app = QApplication.instance() or QApplication([])
+        try:
+            blender = kit.find_blender()
+        except FileNotFoundError:
+            blender = None
+        with tempfile.TemporaryDirectory() as t:
+            t = Path(t)
+            settings = QSettings(str(t / "s.ini"), QSettings.IniFormat)
+            dlg = enemyedit.KitDialog(None, DAT, None, "Characters/Monsters/Undead/Ghoul Male", settings)
+
+            def wait():
+                while dlg.worker is not None and dlg.worker.isRunning():
+                    app.processEvents()
+                    dlg.worker.wait(50)
+                app.processEvents()
+            wait()
+            self.assertIn("STRIKE at frame 4 (28%)", dlg.sheet.toPlainText())
+            if blender is None:
+                self.skipTest("no Blender to make the kit with")
+            dlg.blender.setText(str(blender))
+            out = t / "Ghoul kit.blend"
+            with mock.patch.object(enemyedit.QFileDialog, "getSaveFileName", lambda *a, **k: (str(out), "")):
+                dlg._make()
+                wait()
+            self.assertTrue(out.is_file())
+            self.assertEqual(dlg.out, out)
+            self.assertTrue(dlg.open_button.isVisibleTo(dlg))
+            self.assertEqual(settings.value("blender"), str(blender))
+
 if __name__ == "__main__":
     unittest.main()

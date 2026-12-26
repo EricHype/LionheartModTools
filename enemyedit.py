@@ -21,7 +21,7 @@ import tempfile
 
 from PySide6.QtCore import QSettings, Qt, QThread, QUrl, Signal
 from PySide6.QtMultimedia import QAudioOutput, QMediaPlayer
-from PySide6.QtGui import QAction, QKeySequence, QUndoCommand, QUndoStack
+from PySide6.QtGui import QAction, QFontDatabase, QKeySequence, QUndoCommand, QUndoStack
 from PySide6.QtWidgets import (
     QApplication, QComboBox, QDialog, QDialogButtonBox, QDockWidget, QDoubleSpinBox, QFileDialog,
     QFormLayout, QGridLayout, QGroupBox, QHBoxLayout, QInputDialog, QLabel, QLineEdit, QListWidget,
@@ -33,6 +33,7 @@ import canedit
 import canedit_core
 import enemyedit_core as core
 import enemyedit_import as importer
+import blender_kit as kit
 import enemyedit_reach as reach
 import itemedit
 import itemedit_setup as setup
@@ -388,6 +389,11 @@ class ImportWizard(QDialog):
         template, size, entries = self.template.currentData(), self.size.value(), self.entries
 
         def work():
+            if plan.route == "rigged":               # what the rig writer would accept but the game or editor would not
+                probs = kit.check(plan.mesh, template, str(vanilla), mod)
+                if probs:
+                    raise importer.ImportError_("It can't be built on " + template.rsplit("/", 1)[-1] + " yet:\n\n"
+                                                + "\n".join("- " + x for x in probs))
             log = importer.build(plan, name, mod, vanilla, size, template)
             lib = Library(vanilla, mod)
             return log, importer.compatible(lib, plan.new_ref, entries, template)
@@ -422,6 +428,134 @@ class ImportWizard(QDialog):
             return
         self.base_rel = it.data(ROLE)
         self.accept()
+
+    def reject(self):
+        if self.worker is not None and self.worker.isRunning():
+            QMessageBox.information(self, APP, "Wait for it to finish first.")
+            return
+        super().reject()
+
+
+class KitDialog(QDialog):
+    """Make a Blender kit for a model: blender_kit.make in a Worker, then offer to open it in Blender."""
+
+    def __init__(self, parent, vanilla: Path, mod: Path | None, template: str, settings: QSettings):
+        super().__init__(parent)
+        self.setWindowTitle("Make a Blender kit")
+        self.vanilla, self.mod, self.template, self.settings = vanilla, mod, template, settings
+        self.worker, self.out = None, None
+        leaf = template.rsplit("/", 1)[-1]
+        lay = QVBoxLayout(self)
+        lay.addWidget(note(f"A Blender file for animating a model that will be built on <b>{leaf}</b>. It has one "
+                           f"action for each animation {leaf} has, already named and the right length, with a marker "
+                           "where each strike lands. Animate, export as glTF, then bring the file in with "
+                           "<b>Import a model...</b>."))
+        self.sheet = QPlainTextEdit()
+        self.sheet.setReadOnly(True)
+        self.sheet.setFont(QFontDatabase.systemFont(QFontDatabase.FixedFont))     # the sheet is a table
+        self.sheet.setLineWrapMode(QPlainTextEdit.NoWrap)
+        lay.addWidget(self.sheet, 1)
+        form = QFormLayout()
+        self.start = QComboBox()
+        self.start.addItem(f"{leaf}'s own skeleton and animations", "")
+        self.start.addItem("My own rigged model (.glb or .gltf)...", "rig")
+        self.start.activated.connect(self._start_changed)
+        form.addRow("Start from", self.start)
+        self.rig = None
+        row = QHBoxLayout()
+        self.blender = QLineEdit(settings.value("blender", "") or self._default_blender())
+        find = QPushButton("Browse...")
+        find.clicked.connect(self._find_blender)
+        row.addWidget(self.blender, 1)
+        row.addWidget(find)
+        form.addRow("Blender", row)
+        lay.addLayout(form)
+        self.busy = QLabel()
+        self.busy.setStyleSheet("color: #555;")
+        lay.addWidget(self.busy)
+        row = QHBoxLayout()
+        row.addStretch(1)
+        self.close_button = QPushButton("Close")
+        self.close_button.clicked.connect(self.reject)
+        self.make_button = QPushButton("Make it...")
+        self.make_button.clicked.connect(self._make)
+        self.open_button = QPushButton("Open it in Blender")
+        self.open_button.clicked.connect(self._open)
+        self.open_button.hide()
+        for b in (self.close_button, self.make_button, self.open_button):
+            row.addWidget(b)
+        lay.addLayout(row)
+        self.resize(780, 500)
+        self._run("Reading its animations...", lambda: self._sheet(vanilla, mod, template), self.sheet.setPlainText)
+
+    @staticmethod
+    def _default_blender() -> str:
+        try:
+            return str(kit.find_blender())
+        except FileNotFoundError:
+            return ""
+
+    @staticmethod
+    def _sheet(vanilla, mod, template) -> str:
+        return kit.sheet_text(template, kit.clip_sheet(template, str(vanilla), mod),
+                              kit.launch_bones(template, str(vanilla), mod))
+
+    def _start_changed(self, i):
+        if self.start.itemData(i) != "rig":
+            self.rig = None
+            return
+        f, _ = QFileDialog.getOpenFileName(self, "Choose your rigged model", "", "glTF models (*.glb *.gltf)")
+        if f:
+            self.rig = Path(f)
+            self.start.setItemText(1, f"My own rigged model: {self.rig.name}")
+        else:
+            self.start.setCurrentIndex(0)
+
+    def _find_blender(self):
+        f, _ = QFileDialog.getOpenFileName(self, "Find blender.exe", "", "Blender (blender.exe)")
+        if f:
+            self.blender.setText(f)
+
+    def _run(self, text, fn, then):
+        self.busy.setText(text)
+        self.make_button.setEnabled(False)
+        self.worker = Worker(fn)
+        self.worker.done.connect(lambda r: self._finished(r, then))
+        self.worker.start()
+
+    def _finished(self, result, then):
+        self.busy.setText("")
+        self.make_button.setEnabled(True)
+        if isinstance(result, Exception):
+            QMessageBox.warning(self, APP, str(result))
+            return
+        then(result)
+
+    def _make(self):
+        blender = self.blender.text().strip()
+        if not blender or not Path(blender).is_file():
+            QMessageBox.warning(self, APP, "Blender is needed to make the kit. Install it from blender.org (4.4 or "
+                                "later), then find blender.exe with Browse.")
+            return
+        leaf = self.template.rsplit("/", 1)[-1]
+        f, _ = QFileDialog.getSaveFileName(self, "Save the kit", f"{leaf} kit.blend", "Blender files (*.blend)")
+        if not f:
+            return
+        self.settings.setValue("blender", blender)
+        out, template, rig, vanilla, mod = Path(f), self.template, self.rig, self.vanilla, self.mod
+        self._run("Making the kit in Blender (up to a minute)...",
+                  lambda: kit.make(template, out, rig, str(vanilla), mod, blender, log=lambda s: None), self._made)
+
+    def _made(self, out):
+        self.out = out
+        self.busy.setText(f"Saved {out}. In Blender, export with File > Export > glTF 2.0, +Y Up unticked and "
+                          "animation mode Actions.")
+        self.busy.setWordWrap(True)
+        self.open_button.show()
+
+    def _open(self):
+        import subprocess
+        subprocess.Popen([self.blender.text().strip(), str(self.out)])
 
     def reject(self):
         if self.worker is not None and self.worker.isRunning():
@@ -1203,6 +1337,11 @@ class EnemyWindow(QMainWindow):
         change = QPushButton("Change the model...")
         change.clicked.connect(self.change_model)
         lay.addWidget(change)
+        blend = QPushButton("Make a Blender kit...")
+        blend.setToolTip("A Blender file for animating a model to build on this one: every animation named and "
+                         "timed, with a marker where each strike lands.")
+        blend.clicked.connect(self.blender_kit)
+        lay.addWidget(blend)
         return box
 
     # -- actions ------------------------------------------------------------------------
@@ -1342,6 +1481,12 @@ class EnemyWindow(QMainWindow):
         else:
             self.statusBar().showMessage("Not installed.", 15000)
             QMessageBox.warning(self, APP, "Your mod was not installed:\n\n" + tail)
+
+    def blender_kit(self):
+        c = self.creature
+        if c is None:
+            return
+        KitDialog(self, self.vanilla, self.mod, c.model, self.settings).exec()
 
     def import_model(self):
         if not self._confirm_discard() or not self._need_mod():
