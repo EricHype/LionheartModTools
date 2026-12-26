@@ -275,9 +275,12 @@ never a thigh). A centre chain below the chest is `Bip01 Tail` .. `Bip01 TailNub
 `Bip01 Extra`, or `Bip01 L Extra` and `Bip01 R Extra` (`--name` sets the stem). It writes the template with the chains
 as `<new path> Rig` (this recipe's writer, every clip included), then fits the mesh onto it with `gr2_fit.py build`.
 The fit leaves the vertices nearest the new bones out of its arm and leg warp, so a tail behind the knees is not pushed
-out with the legs, and its skinning never filters tail, wing or extra bones out by height. The clips don't move the new
-bones, so they hold their rest pose and ride with their parent: a tail stays stiff (step 4 of the plan, animating them,
-is not done yet).
+out with the legs, and its skinning never filters tail, wing or extra bones out by height. Every clip also moves the new
+bones on top of its own motion: a tail sways side to side about the vertical, a side chain (a wing) beats about the
+axis across it. It is 12 degrees at the root in the idle and fidget, 22 walking or running, 32 in an attack or cast, 18
+when hit, and in the death it dies away to rest; each bone lags the one before by 0.7 radians, so the motion travels
+down the chain, and a clip holds whole cycles so it loops without a jump (`MOTION` in the tool). `--motion 0.5` halves
+it, `--still` turns it off. It is procedural, not authored: the same sway whatever the creature is doing within a clip.
 
 - **The creature's can must ask for clips the template has.** A name that matches no clip draws GRANNY MODEL on every
   swing and deals no damage. It is not a plain prefix match: the Hired Goon's swings are `AttackOneHanded01` to `03`,
@@ -288,6 +291,10 @@ is not done yet).
   boots over its own body.
 - Proven in game 2026-12-25: the generated grave ghoul with a tail added, built on the Hired Goon Sword, summoned from
   Raymundo's test menu, walked and killed the player in four hits, with the tail's 37 vertices all on the tail bones.
+  Built again with the motion, it spawned and fought the same way. Seen from the bot's camera, a dark shape by its hips
+  sits somewhere different in each frame, which fits a swaying tail; the camera is too far to show the sway itself.
+  One run in between showed no ghoul at all, and the same build summoned normally when run again, so the summon itself
+  can fail now and then: rerun a missing creature once before blaming the build.
 - Clips can carry track groups for lights left in the export (86 of 1,638 shipped clips, the Thug Boss's among them);
   the writer edits the `Bip01` group, which is always there and always first, and leaves the rest.
 

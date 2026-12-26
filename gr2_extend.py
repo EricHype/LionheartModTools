@@ -6,8 +6,10 @@ wings, a second pair of arms. This makes that skeleton from the nearest one, in 
   1. find the limbs: the mesh is placed on the template exactly as gr2_fit.py places it, and the route check's limb
      finder names the ones no bones reach, each as a path from its tip in to the body
   2. add a chain of bones along each such path, parented to the template bone nearest where it joins the body, and
-     write the template with them as a new creature (gr2_rig_writer.py): its model, every clip and a manifest. The
-     clips do not move the new bones, so they hold their rest pose and ride along with their parent
+     write the template with them as a new creature (gr2_rig_writer.py): its model, every clip and a manifest. Every
+     clip moves the new bones on top of its own motion: a tail sways side to side, a side chain (a wing) beats about
+     the axis across it; small in the idle, larger walking, largest in an attack, dying away in the death; each bone
+     trails the one before, and a clip holds whole cycles so it loops cleanly (MOTION; --still for none)
   3. fit the mesh onto that creature (gr2_fit.py build): it skins to the new bones as to any other
 
     python gr2_extend.py chains "Characters/Monsters/Thugs/Hired Goon Sword" tailed.glb
@@ -153,7 +155,104 @@ def add_chains(gltf: dict, bin_data: bytes, chains: list[dict]) -> tuple[dict, b
     return gltf, bytes(blob)
 
 
-def write_rig(template: str, chains: list[dict], out: Path, dat=None, mod=None) -> Path:
+# ---------------------------------------------------------------------------
+# motion: the clips move the new bones
+# ---------------------------------------------------------------------------
+
+# by clip name (start of the name, case ignored): degrees at the chain's root, cycles per second (None: one per clip,
+# so a stride or a swing carries one sway), and whether the motion dies away to rest by the clip's end
+MOTION = [
+    (("idle", "fidget"), 12.0, 0.8, False),
+    (("walk", "run"), 22.0, None, False),
+    (("attack", "spell", "cast"), 32.0, None, False),
+    (("hit", "gethit"), 18.0, None, False),
+    (("death", "die"), 25.0, None, True),
+    (("getup",), 12.0, None, False),
+]
+DEFAULT_MOTION = (12.0, None, False)
+FPS = 30
+LAG = 0.7            # radians each bone trails the one before, so the motion travels down the chain
+RAMP = (0.6, 0.8, 1.0, 1.0)
+
+
+def motion_for(clip: str) -> tuple[float, float | None, bool]:
+    low = clip.lower()
+    for names, deg, freq, dies in MOTION:
+        if low.startswith(names):
+            return deg, freq, dies
+    return DEFAULT_MOTION
+
+
+def _qmul(a, b):
+    ax, ay, az, aw = a
+    bx, by, bz, bw = b
+    return [aw * bx + ax * bw + ay * bz - az * by, aw * by - ax * bz + ay * bw + az * bx,
+            aw * bz + ax * by - ay * bx + az * bw, aw * bw - ax * bx - ay * by - az * bz]
+
+
+def axis_for(ch: dict) -> tuple[float, float, float]:
+    """A centre chain (a tail) sways about the vertical; a side chain (a wing) beats about the horizontal axis across
+    it. The new bones are unrotated at rest, so these world axes are their local axes too."""
+    if " L " not in ch["names"][0] and " R " not in ch["names"][0]:
+        return (0.0, 0.0, 1.0)
+    d = [ch["points"][-1][k] - ch["points"][0][k] for k in range(3)]
+    a = (d[1], -d[0], 0.0)                     # d x up
+    n = math.hypot(*a) or 1.0
+    return (a[0] / n, a[1] / n, 0.0)
+
+
+def add_motion(gltf: dict, bin_data: bytes, chains: list[dict], scale: float = 1.0) -> tuple[dict, bytes, list[str]]:
+    """Add rotation (and constant translation) channels for every chain bone but the nub to every animation. Each clip
+    holds a whole number of cycles, so a looping clip does not jump. scale multiplies every amplitude."""
+    blob = bytearray(bin_data)
+    names = [n.get("name") for n in gltf["nodes"]]
+    log = []
+
+    def add(values, fmt, typ, minmax=False):
+        while len(blob) % 4:
+            blob.append(0)
+        off = len(blob)
+        for v in values:
+            blob.extend(struct.pack("<" + fmt, *(v if isinstance(v, (list, tuple)) else [v])))
+        gltf["bufferViews"].append({"buffer": 0, "byteOffset": off, "byteLength": len(blob) - off})
+        a = {"bufferView": len(gltf["bufferViews"]) - 1, "componentType": 5126, "count": len(values), "type": typ}
+        if minmax:
+            a["min"], a["max"] = [min(values)], [max(values)]
+        gltf["accessors"].append(a)
+        return len(gltf["accessors"]) - 1
+
+    for an in gltf.get("animations", []):
+        dur = max(gltf["accessors"][an["samplers"][c["sampler"]]["input"]].get("max", [0])[0] for c in an["channels"])
+        if dur <= 0:
+            continue
+        deg, freq, dies = motion_for(an.get("name", ""))
+        cycles = max(1, round(dur * freq)) if freq else 1
+        w = 2 * math.pi * cycles / dur
+        n = max(2, round(dur * FPS) + 1)
+        times = [dur * i / (n - 1) for i in range(n)]
+        ti = add(times, "f", "SCALAR", minmax=True)
+        for ch in chains:
+            axis = axis_for(ch)
+            for k, bone in enumerate(ch["names"][:-1]):
+                node = gltf["nodes"][names.index(bone)]
+                t0, q0 = node["translation"], node["rotation"]
+                amp = math.radians(deg * scale) * RAMP[min(k, len(RAMP) - 1)]
+                rots = []
+                for tt in times:
+                    a = amp * math.sin(w * tt - k * LAG) * ((1 - tt / dur) if dies else 1.0)
+                    s_, c_ = math.sin(a / 2), math.cos(a / 2)
+                    rots.append(_qmul(q0, [axis[0] * s_, axis[1] * s_, axis[2] * s_, c_]))
+                for path, vals, typ, fmt in (("rotation", rots, "VEC4", "4f"), ("translation", [t0] * n, "VEC3", "3f")):
+                    an["samplers"].append({"input": ti, "output": add(vals, fmt, typ), "interpolation": "LINEAR"})
+                    an["channels"].append({"sampler": len(an["samplers"]) - 1,
+                                           "target": {"node": names.index(bone), "path": path}})
+        log.append(f"motion {an.get('name')}: {deg * scale:.0f} degrees, {cycles} cycle(s) in {dur:.2f} s"
+                   + (", dying to rest" if dies else ""))
+    gltf["buffers"][0]["byteLength"] = len(blob)
+    return gltf, bytes(blob), log
+
+
+def write_rig(template: str, chains: list[dict], out: Path, dat=None, mod=None, motion: float = 1.0) -> Path:
     """Export the template creature (model and clips) and add the chains; writes out (.gltf + .bin)."""
     lib = fit.library(dat, mod)
     manifest, info, model, _ = fit.template_files(template, dat, mod)
@@ -168,6 +267,8 @@ def write_rig(template: str, chains: list[dict], out: Path, dat=None, mod=None) 
         g2g.export_model(str(mp), str(Path(d, "t.gltf")), clips)
         gltf, bin_data = read_gltf_or_glb(Path(d, "t.gltf"))
     gltf, bin_data = add_chains(gltf, bin_data, chains)
+    if motion:
+        gltf, bin_data, _ = add_motion(gltf, bin_data, chains, motion)
     out = Path(out)
     gltf["buffers"][0]["uri"] = out.with_suffix(".bin").name
     out.with_suffix(".bin").write_bytes(bin_data)
@@ -176,7 +277,7 @@ def write_rig(template: str, chains: list[dict], out: Path, dat=None, mod=None) 
 
 
 def build(template: str, new_path: str, mesh_path: Path, mod: Path, dat=None, template_mod=None, bones=BONES,
-          min_length=rc.LIMB, name=None, folder=None, **fit_args) -> list[str]:
+          min_length=rc.LIMB, name=None, folder=None, motion: float = 1.0, **fit_args) -> list[str]:
     mod = Path(mod)
     if not (mod / "mod.json").is_file():
         raise ValueError(f"{mod} has no mod.json, so it is not a mod folder")
@@ -190,7 +291,7 @@ def build(template: str, new_path: str, mesh_path: Path, mod: Path, dat=None, te
     log = [describe(chains, tpl)]
     rig_path = new_path + " Rig"
     with tempfile.TemporaryDirectory() as d:
-        rig = write_rig(template, chains, Path(d, "rig.gltf"), dat, tmod)
+        rig = write_rig(template, chains, Path(d, "rig.gltf"), dat, tmod, motion)
         log += rw.build(template, rig_path, rig, mod, dat=dat, template_mod=tmod)
     log += fit.build(rig_path, new_path, mesh_path, mod, folder, dat, mod, **fit_args)
     return log
@@ -226,6 +327,10 @@ def main(argv=None):
                        help=f"shortest limb to give bones, in heights (default {rc.LIMB}; the route check's shorter "
                             f"'small parts' from 0.15 ride along rigidly unless this is lowered)")
         p.add_argument("--name", help="name stem for the new bones (default Tail or Extra)")
+        if cmd == "build":
+            p.add_argument("--still", action="store_true", help="no motion: the new bones hold their rest pose")
+            p.add_argument("--motion", type=float, default=1.0,
+                           help="multiply every sway and beat amplitude (default 1; 0 is --still)")
         p.add_argument("--up", choices=("y", "z"), default="y")
         p.add_argument("--turn", type=float, default=0.0)
         p.add_argument("--height", type=float)
@@ -241,7 +346,7 @@ def main(argv=None):
         print(describe(chains, tpl) if chains else f"no limbs beyond {a.template}'s bones")
         return
     log = build(a.template, a.new_path, a.mesh, a.mod, a.dat, a.template_mod, a.bones, a.min_length, a.name,
-                a.folder, up=a.up, turn=a.turn, height=a.height, warp_limbs=not a.no_warp, texture=a.texture)
+                a.folder, motion=0.0 if a.still else a.motion, up=a.up, turn=a.turn, height=a.height, warp_limbs=not a.no_warp, texture=a.texture)
     print("\n".join(log))
 
 
