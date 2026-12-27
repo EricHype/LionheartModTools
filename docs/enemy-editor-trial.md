@@ -44,7 +44,6 @@ editor bug, not the tester's mistake.
 
 These need the game, and the trial is a good time for them:
 
-- **Experience:** kill a Grey Wolf with the combat log open and note the experience it pays.
-  39 means the creature's own value counts, 250 means the death action's. The Basics card
-  shows experience read-only until this is known.
+- **Experience:** settled 2026-12-27 from kills logged in saves: a Grey Wolf paid 39, its own
+  value, not the death action's 250. The Basics card now changes it.
 - **Strike effects:** use **Add a strike effect...** on the wolf's bite (on the Attacks card) and check it fires in the game.

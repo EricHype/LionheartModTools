@@ -1293,13 +1293,15 @@ class EnemyWindow(QMainWindow):
         form.addRow("Level", commit_edit(c.level, lambda t: self.edit(
             "Change level", lambda: c.set_level(t)), width=80))
         form.addRow("Kind", QLabel(", ".join(c.categories) or "(none)"))
-        awards = [n.get("Experience Points To Add") for n in c.death_xp_awards()]
-        xp = c.experience or "?"
-        form.addRow("Experience", QLabel(f"{xp}" + (f"  (its death action also names "
-                                                     f"{', '.join(a for a in awards if a)})"
-                                                     if awards else "")))
-        form.addRow("", note("Which of these numbers a kill pays hasn't been checked in the "
-                             "game yet, so experience can't be changed here for now."))
+        if c.experience:
+            form.addRow("Experience", commit_edit(c.experience, lambda t: self.edit(
+                "Change experience", lambda: c.set_experience(t)), width=80))
+            form.addRow("", note("What a kill pays. Its death action names a number too, but the game "
+                                 "pays this one."))
+        else:
+            form.addRow("Experience", QLabel("none"))
+            form.addRow("", note("This creature has no experience value of its own, so a kill pays "
+                                 "nothing."))
         return box
 
     def _stats_card(self) -> QGroupBox:

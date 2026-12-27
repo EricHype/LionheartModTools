@@ -62,6 +62,17 @@ class EnemyCoreTests(unittest.TestCase):
             self.assertTrue(all("sets no" in p for p in ps), (name, ps))
         self.assertLessEqual(len(problems), 6)
 
+    def test_experience_is_the_creatures_own(self):
+        """A kill pays the creature's own Experience Points, not its death action's literal (kills logged in saves,
+        2026-12-27: a Grey Wolf paid 39, not 250). Changing it leaves the literal alone."""
+        w = self.wolf()
+        self.assertEqual([a.get("Experience Points To Add") for a in w.death_xp_awards()], ["250"])
+        self.assertEqual([a.get("Get XP Frome") for a in w.death_xp_awards()], ["$Trigger"])
+        w.set_experience("55")
+        self.assertEqual(w.experience, "55")
+        self.assertIn(b"Experience Points=55", w.can.to_bytes())
+        self.assertEqual([a.get("Experience Points To Add") for a in w.death_xp_awards()], ["250"])
+
     def test_wolf_reads(self):
         w = self.wolf()
         self.assertEqual((w.name, w.level, w.experience), ("Grey Wolf", "1", "39"))

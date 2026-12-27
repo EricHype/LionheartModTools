@@ -461,9 +461,12 @@ class Creature:
 
     @property
     def experience(self) -> str:
-        """The creature's own Experience Points (Dynamic Properties). Its death action also
-        carries a literal `Experience Points To Add`; which of the two a kill pays is still
-        to be checked in the game, so the core reads both."""
+        """What a kill pays: the creature's own Experience Points (Dynamic Properties). Its
+        death action's CGiveExperiencePointsToAllPlayersAction also carries a literal
+        `Experience Points To Add`, but with `Get XP Frome=$Trigger` (all 448 shipped awards)
+        the game pays the dead creature's own value. Settled 2026-12-27 from kills logged in
+        saves: Grey Wolf 39 (literal 250), Skeleton 89 (300), Zombie 82 (300), Ghoul 171
+        (300), Undead Templar 187 (1), War Golem 399 (1), Assassin Master 1202 (1201)."""
         dp = child(self.entity, "Dynamic Properties")
         return (dp.get("Experience Points") or "") if dp is not None else ""
 

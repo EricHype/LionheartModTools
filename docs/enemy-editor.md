@@ -50,9 +50,10 @@ After that it's instant.
 
 ## The cards
 
-- **Basics:** the name the combat log uses, and the level. The experience a creature gives
-  is shown but can't be changed yet: its file names two numbers, and which one a kill pays
-  hasn't been checked in the game.
+- **Basics:** the name the combat log uses, the level, and the experience a kill pays. A
+  creature's file names two experience numbers, its own and one in its death action; the game
+  pays its own. Kills logged in saves showed it: a Grey Wolf paid 39, its own value, not the
+  250 in its death action, and six other kinds of kill matched the same way.
 - **Stats:**
   - hit points, armour class, resistances (percentages; a minus number is a weakness) and
     skills;
