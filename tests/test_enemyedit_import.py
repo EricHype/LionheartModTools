@@ -94,6 +94,35 @@ class ImportTest(unittest.TestCase):
             with self.assertRaisesRegex(imp.ImportError_, "already a model"):
                 imp.build(plan, "Thug Again", mod, DAT)
 
+    def test_a_plain_mesh_can_be_built_on_a_shooter(self):
+        """The archers are offered whatever the mesh's shape, each with a creature to copy that fights the player.
+        In game 2026-12-27, the generated ghoul built on Thug03Bow and made from Theif3 Bow's kind shot the player
+        with arrows; made from a sewer thief, it stood still."""
+        with tempfile.TemporaryDirectory() as t:
+            mod = new_mod(Path(t))
+            lib = Library(DAT, mod)
+            plan = imp.analyse(lib, self.thug)
+            bow = "Characters/Monsters/Thugs/Thug03Bow"
+            self.assertIn(bow, plan.templates)
+            sh = plan.shooters[bow]
+            self.assertEqual((sh.bone, sh.can.rsplit("/", 1)[1]), ("Bip01 R Hand", "Theif3 Bow.can"))
+            self.assertFalse([s for s in plan.shooters.values() if "Sewer Theif" in s.can])
+            self.assertFalse([m for m in plan.shooters if "Dragon" in m])          # not Biped: the fit can't
+            self.assertIn("Characters/Monsters/Lava Troll", plan.shooters)        # throws from a foot, and is Biped
+            imp.build(plan, "Thug Archer", mod, DAT, template=bow)
+            lib = Library(DAT, mod)
+            ents = entries(lib)
+            wear = imp.compatible(lib, plan.new_ref, ents, bow, prefer=sh.can)
+            self.assertEqual(wear[0], sh.can)
+            c = core.Creature.from_library(lib, wear[0])
+            self.assertEqual((c.missing_bones(plan.new_ref), c.missing_sequences(plan.new_ref)), ([], []))
+            self.assertIn("Bip01 R Hand", c.bones_used())
+            first = [r for r in wear if core.Creature.from_library(lib, r).model.lower() == bow.lower()]
+            for group in (first, [r for r in wear if r not in first]):           # fighters lead in each group
+                fights = [imp.fights_player(lib, r) for r in group]
+                self.assertEqual(fights, sorted(fights, reverse=True), group)
+            self.assertTrue(listed_matches_disk(mod))
+
     def test_a_rigged_model_is_built_as_it_is(self):
         with tempfile.TemporaryDirectory() as t:
             mod = new_mod(Path(t))

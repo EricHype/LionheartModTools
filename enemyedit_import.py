@@ -63,6 +63,7 @@ class Plan:
     same: list[str] = field(default_factory=list)           # models on the chosen skeleton: the route holds on these
     texture: str | None = None                   # the file's own base-colour image: "png", "other" (unreadable), None
     warning: str = ""                            # something to fix that does not stop the build
+    shooters: dict[str, "Shooter"] = field(default_factory=dict)   # templates that shoot, by model
     new_ref: str = ""                            # set by build
 
     def words(self) -> str:
@@ -120,6 +121,66 @@ def rig_templates(lib: Library, names: list[str]) -> list[str]:
     return [e[-1] for e in sorted(out)]
 
 
+FIT_BONES = ("Bip01 Pelvis", "Bip01 Spine1", "Bip01 L UpperArm", "Bip01 L Hand", "Bip01 L Thigh", "Bip01 L Calf",
+             "Bip01 L Foot")                 # what gr2_fit.py needs to move arms and legs onto a skeleton
+
+
+@dataclass
+class Shooter:
+    model: str                               # Characters/...
+    bone: str                                # where its shots start: Parents Bone Launch Location
+    can: str                                 # a creature wearing it that fights the player: make the enemy from it
+
+
+def shooters(lib: Library, baseline=None) -> dict[str, Shooter]:
+    """Models a plain mesh can be fitted to that come with a ranged attack: some creature that fights the player
+    wears it and fires from one of its bones, and its skeleton is a two-legged Biped (FIT_BONES). The fit keeps the
+    skeleton, so the bone the shots start from stays. Measured 2026-12-27: of 92 shipped creatures with a launcher,
+    the sewer thieves target only Scripted Custom 2 and fight only when the sewer quest sets them on someone; a
+    copy of one summoned in Barcelona stood still. The dragons breathe from the head of a skeleton with no Biped
+    limbs, so they are not offered; the lava trolls, which throw from a foot, are. The creature named for each model
+    is a plain one (no Tough or Super) of a kind that has those versions, when there is one: a generic enemy to copy,
+    not a one-off like the Crossroads Hunter. Bone names come from the route check's baseline (`baseline`, a list
+    of routecheck.Skeleton; loaded if not given); only a model it doesn't know, such as a mod's own, is read."""
+    if baseline is None:
+        import routecheck as rc
+        baseline = rc.load_baseline()
+    known = {r.lower(): set(sk.world) for sk in baseline for r in sk.refs}
+    names = {n.lower() for n in core.creature_cans(lib)}
+
+    def rank(n):                             # plain generic enemy first, then its Tough and Super, then one-offs
+        stem = n[:-4]
+        base = re.sub(r" (Tough|Super)$", "", stem, flags=re.I)
+        generic = (base + " tough.can").lower() in names or (base + " super.can").lower() in names
+        return (not generic, base != stem, n.lower())
+    found: dict[str, Shooter] = {}
+    bone_re = re.compile(rb"Parents Bone Launch Location=(Bip01[^\r\n]*)")
+    for n in sorted(core.creature_cans(lib), key=rank):
+        data = lib.read(n)
+        m = bone_re.search(data)
+        mm = re.search(rb"\n\t\tModel=([^\r\n]+)", data)
+        if not m or not mm:
+            continue
+        model = mm.group(1).decode("latin-1").strip()
+        if model.lower() in found:
+            continue
+        try:
+            c = core.Creature.from_library(lib, n)
+        except Exception:
+            continue
+        if not {"player", "player friend"} & {t.lower() for t in c.targets}:
+            continue
+        bones = known.get(model.lower())
+        if bones is None:
+            info = core.model_info(lib, model)
+            bones = core.model_bones(lib, info) if info.exists else None
+        bone = m.group(1).decode("latin-1").strip()
+        if not bones or bone not in bones or any(b not in bones for b in FIT_BONES):
+            continue
+        found[model.lower()] = Shooter(model, bone, n)
+    return {s.model: s for s in sorted(found.values(), key=lambda s: s.model.lower())}
+
+
 def analyse(lib: Library, mesh: Path, up: str = "y", log=lambda s: None) -> Plan:
     mesh = Path(mesh)
     if mesh.suffix.lower() not in (".glb", ".gltf"):
@@ -147,7 +208,8 @@ def analyse(lib: Library, mesh: Path, up: str = "y", log=lambda s: None) -> Plan
                     warning=warn)
     import routecheck as rc
     worn = enemy_models(lib)
-    res = rc.check(m["pos"], m["idx"], rc.load_baseline(), log=log,
+    baseline = rc.load_baseline()
+    res = rc.check(m["pos"], m["idx"], baseline, log=log,
                    prefer=lambda sk: any(r.lower() in worn for r in sk.refs))
     best = res["best"]
     route = {"shipped fit": "fit"}.get(res["route"], res["route"])
@@ -162,8 +224,11 @@ def analyse(lib: Library, mesh: Path, up: str = "y", log=lambda s: None) -> Plan
     others = [r for c in res["candidates"] if c is not best for r in c["skeleton"].refs]
     others.sort(key=lambda r: r.lower() not in worn)
     same = [r for r in best["skeleton"].refs if r.lower() in worn] or [best["skeleton"].name]
-    return Plan(mesh, route, same[0], same + [r for r in others if r not in same], scale, extra, up,
-                rc.report(res, mesh.name), same=same, texture=embedded_texture(mesh)[0], warning=warn)
+    templates = same + [r for r in others if r not in same]
+    shoot = shooters(lib, baseline)          # an archer or a spitter, whatever its shape: offered after the close ones
+    templates += [r for r in shoot if r not in templates]
+    return Plan(mesh, route, same[0], templates, scale, extra, up,
+                rc.report(res, mesh.name), same=same, texture=embedded_texture(mesh)[0], warning=warn, shooters=shoot)
 
 
 def enemy_models(lib: Library) -> set[str]:
@@ -254,10 +319,19 @@ def build(plan: Plan, name: str, mod: Path, dat, size: float = 1.0, template: st
 # who can wear it
 # ---------------------------------------------------------------------------
 
-def compatible(lib: Library, new_ref: str, entries: list[dict], template: str, limit: int = 40) -> list[str]:
+def fights_player(lib: Library, rel: str) -> bool:
+    try:
+        return bool({"player", "player friend"} & {t.lower() for t in core.Creature.from_library(lib, rel).targets})
+    except Exception:
+        return False
+
+
+def compatible(lib: Library, new_ref: str, entries: list[dict], template: str, limit: int = 40,
+               prefer: str = "") -> list[str]:
     """Creatures (can paths) that can wear `new_ref`: every animation they call is on it and every bone they name.
     Those already wearing the template come first, as the model was built from it; then the rest wearing a model
-    with the same animation names."""
+    with the same animation names. In each group those that fight the player lead, and `prefer` (a can path, such
+    as the creature shooters() names) comes before them all."""
     seen: dict[str, set] = {}
 
     def clips_of(ref):
@@ -266,7 +340,10 @@ def compatible(lib: Library, new_ref: str, entries: list[dict], template: str, l
         return seen[ref.lower()]
     clips = clips_of(new_ref)
     first = [e for e in entries if e["model"].lower() == template.lower()]
+    first.sort(key=lambda e: (e["rel"].lower() != prefer.lower(),   # a sewer thief copied stands still: last
+                              not fights_player(lib, e["rel"])))
     rest = [e for e in entries if e not in first and e["model"] and clips_of(e["model"]) == clips] if clips else []
+    rest.sort(key=lambda e: not fights_player(lib, e["rel"]))
     out = []
     for e in first + rest:
         try:

@@ -482,6 +482,30 @@ class Creature:
             if dea is not None else []
 
     @property
+    def targets(self) -> list[str]:
+        """What it attacks on sight: the Valid Targets of its CSkeletonAI's Target Type (categories, such as
+        Player)."""
+        ai = self.activity("CSkeletonAI")
+        tt = child(ai, "Target Type") if ai is not None else None
+        v = tt.get("Valid Targets") if tt is not None else None
+        return [t.strip() for t in (v or "").split(",") if t.strip()]
+
+    def targets_words(self) -> str:
+        """What it fights, in words. Shipped creatures that target only Scripted Custom categories (the sewer
+        thieves) fight when a script sets them on someone; a copy summoned or spawned elsewhere stands still."""
+        t = self.targets
+        if not t:
+            return "Nothing: it never starts a fight."
+        if any(x.lower() in ("player", "player friend") for x in t):
+            return "The player and their companions." if {x.lower() for x in t} >= {"player", "player friend"} \
+                else ", ".join(t) + "."
+        if any(x.lower() == "enemy" for x in t):
+            return ("Enemies (" + ", ".join(t) + "): it fights on the player's side. Make your enemy from one that "
+                    "fights the player.")
+        return (", ".join(t) + ". It doesn't attack the player unless a script sets it on them, so a copy placed "
+                "anywhere else stands still. Make your enemy from one that fights the player.")
+
+    @property
     def categories(self) -> list[str]:
         return [c.strip() for c in (self.entity.get("Category") or "").split(",") if c.strip()]
 

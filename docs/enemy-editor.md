@@ -54,6 +54,9 @@ After that it's instant.
   creature's file names two experience numbers, its own and one in its death action; the game
   pays its own. Kills logged in saves showed it: a Grey Wolf paid 39, its own value, not the
   250 in its death action, and six other kinds of kill matched the same way.
+  **Fights** says what it attacks on sight. 398 of the 478 shipped creatures fight the player (all but 5 their companions too);
+  21 (the sewer thieves and their dogs) fight only what the sewer quest's script sets them on, so a copy placed
+  anywhere else stands still; 23 fight for the player; 36 (chickens and the like) never start a fight.
 - **Stats:**
   - hit points, armour class, resistances (percentages; a minus number is a weakness) and
     skills;
@@ -123,7 +126,9 @@ Blender), as a `.glb` or `.gltf` file:
      names it shares, which supplies when each strike lands. **Make a Blender kit...** on the Model card makes the
      Blender file to animate it in (below).
 
-   It suggests a creature that some enemy already uses, so the result can be worn. **Build it on** picks another,
+   It suggests a creature that some enemy already uses, so the result can be worn. Creatures marked **(shoots)**,
+   the archers and spitters on a two-legged skeleton, are offered whatever the mesh's shape: build on one for an
+   enemy with a ranged attack, then make it from the creature the wizard names. **Build it on** picks another,
    and **Size** scales it against that creature (1 is as tall). **Texture** uses the model's own texture when the
    file has one (a PNG; save a JPEG as PNG first), keeps that creature's, or takes a PNG you choose. **Details**
    shows the full shape report.

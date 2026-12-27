@@ -62,6 +62,18 @@ class EnemyCoreTests(unittest.TestCase):
             self.assertTrue(all("sets no" in p for p in ps), (name, ps))
         self.assertLessEqual(len(problems), 6)
 
+    def test_what_it_fights(self):
+        """The sewer thieves target only Scripted Custom 2: a copy summoned in Barcelona stood still (2026-12-27).
+        The Basics card says so, as it says a summoned skeleton fights for the player."""
+        can = lambda n: e.Creature.from_library(self.lib, f"Resources/Monster Cans/{n}.can")
+        self.assertEqual(self.wolf().targets, ["Player", "Player Friend"])
+        self.assertEqual(self.wolf().targets_words(), "The player and their companions.")
+        thief = can("Sewers/Sewer Theif3 Bow")
+        self.assertEqual(thief.targets, ["Scripted Custom 2"])
+        self.assertIn("unless a script sets it on them", thief.targets_words())
+        self.assertIn("player's side", can("Summoned Cans/Greater Skeleton 01").targets_words())
+        self.assertIn("never starts a fight", can("Animals/Chicken 01").targets_words())
+
     def test_experience_is_the_creatures_own(self):
         """A kill pays the creature's own Experience Points, not its death action's literal (kills logged in saves,
         2026-12-27: a Grey Wolf paid 39, not 250). Changing it leaves the literal alone."""

@@ -279,6 +279,8 @@ class ImportWizard(QDialog):
         self.texture_note = note("")
         v.addLayout(form)
         self.size_note = note("")
+        self.shoot_note = note("")
+        v.addWidget(self.shoot_note)
         v.addWidget(self.size_note)
         v.addWidget(self.texture_note)
         self.details = QPlainTextEdit()
@@ -385,7 +387,8 @@ class ImportWizard(QDialog):
         self.template.blockSignals(True)
         self.template.clear()
         for t in plan.templates:
-            self.template.addItem(t.rsplit("/", 1)[-1] + ("   (suggested)" if t == plan.template else ""), t)
+            self.template.addItem(t.rsplit("/", 1)[-1] + ("   (suggested)" if t == plan.template else "")
+                                  + ("   (shoots)" if t in plan.shooters else ""), t)
         self.template.blockSignals(False)
         self.size.setEnabled(plan.route != "rigged")
         self.details.setPlainText(plan.report or "Animations in the file: " + ", ".join(plan.animations))
@@ -435,6 +438,13 @@ class ImportWizard(QDialog):
         t = self.template.currentData()
         if self.texture.count():
             self._fill_textures()
+        sh = self.plan.shooters.get(t)
+        self.shoot_note.setText(
+            f"{t.rsplit('/', 1)[-1]} shoots: its shots start from its {sh.bone.replace('Bip01 ', '')}, and the new "
+            f"model keeps that bone. Make your enemy from {sh.can.rsplit('/', 1)[-1][:-4]} (listed first once it's "
+            "built), which fights the player and has the ranged attack. Any weapon its model holds stays in its hands."
+            if sh else ("To make an enemy that shoots, build it on one marked (shoots)."
+                        if self.plan.shooters else ""))
         if self.plan.route == "rigged":
             self.size_note.setText("A model with its own skeleton keeps the size it was made at.")
         elif t not in self.plan.same and self.plan.route in ("reproportion", "new skeleton"):
@@ -457,7 +467,8 @@ class ImportWizard(QDialog):
                                                 + "\n".join("- " + x for x in probs))
             log = importer.build(plan, name, mod, vanilla, size, template, texture=texture)
             lib = Library(vanilla, mod)
-            return log, importer.compatible(lib, plan.new_ref, entries, template)
+            sh = plan.shooters.get(template)
+            return log, importer.compatible(lib, plan.new_ref, entries, template, prefer=sh.can if sh else "")
         self._run("Building the model into your mod (up to two minutes)...", work, self._built)
 
     def _built(self, result):
@@ -1293,6 +1304,7 @@ class EnemyWindow(QMainWindow):
         form.addRow("Level", commit_edit(c.level, lambda t: self.edit(
             "Change level", lambda: c.set_level(t)), width=80))
         form.addRow("Kind", QLabel(", ".join(c.categories) or "(none)"))
+        form.addRow("Fights", note(c.targets_words()))
         if c.experience:
             form.addRow("Experience", commit_edit(c.experience, lambda t: self.edit(
                 "Change experience", lambda: c.set_experience(t)), width=80))

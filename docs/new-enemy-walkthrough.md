@@ -53,6 +53,13 @@ Press **Import a model...** at the top of the editor.
    It suggests a creature some enemy already uses, so the result can be worn. You can change **Build it on**, set
    **Size** against that creature (1 is as tall), and choose the **Texture**: the model's own, the creature's, or a
    PNG. **Details** shows the full shape report.
+
+   **For an enemy that shoots,** build it on a creature marked **(shoots)**: the archers, the spitting snake women
+   and vodyanoi, the rock-throwing ogre and lava trolls. They are offered whatever your mesh's shape. The fit keeps
+   that creature's skeleton, so the bone its shots start from (a hand, the head, a foot) is still there, and any
+   bow it holds stays in your creature's hands. The wizard names the creature to make your enemy from; copy that
+   one. Some shipped archers, such as the sewer thieves, only fight when a quest's script sets them on someone, and a
+   copy of one stands still. The **Fights** line on the Basics card tells you which kind you have.
 3. Press **Build it into my mod** (up to two minutes). A file wound inside out is refused first: its faces point
    inward and the game would draw it dark and hollow. In Blender, select all in Edit Mode, use Mesh > Normals >
    Recalculate Outside, and export again.
@@ -136,6 +143,12 @@ carries its generator's licence: FLUX.1-schnell (Apache 2.0) and TRELLIS (MIT), 
 4. **Enemy:** made from the Lava Troll, so it kept the troll's fire attacks and smoke.
 5. **In game** (2026-12-26): it walked up as the ghoul and killed the player in four hits of fire (12, 6, 7, 9).
 
+**The same ghoul as an archer.** Built on Thug03Bow (marked "(shoots)") and made from Theif3 Bow, it came out
+holding the thief's bow and shot the player from range (2026-12-27): "Ghoul Archer hit Antonio Gula for 5 (5 Piercing
+Damage)", with misses between, from 30 hit points to 5 in 25 seconds. Made first from Sewer Theif3 Bow, a copy of the
+sewer thieves, it stood beside Raymundo and never drew: those fight only when the sewer quest sets them on someone.
+The **Fights** line and the wizard's choice of creature exist because of it.
+
 ## Worked example: the serpent
 
 1. **Rig:** a snake with a 19-bone skeleton (a tail of eight, a neck of five, a head and a jaw) and a texture with
@@ -165,6 +178,7 @@ and eyes read in the game. The art check in step 2 and the inside-out refusal ex
 
 | What you see | Why, and what to do |
 |---|---|
+| It stands still and never attacks | Its **Fights** line on the Basics card says it attacks only what a script names, or nothing. You copied a creature such as a sewer thief, which fights only when its quest sets it on someone. Make the enemy again from one that fights the player; for an archer, the one the wizard names. |
 | "No creature can wear it" after building | It was built on a creature no enemy uses, or one whose animations no enemy calls. Build it on the suggested creature. |
 | GRANNY MODEL in the game where your creature should be | The creature asks for an animation the model doesn't have. Change the model with the editor, which checks this, or make the enemy from a creature that uses the model you built on. |
 | "It is lying down" on import | It was exported with +Y Up ticked. Export again with it unticked. |
