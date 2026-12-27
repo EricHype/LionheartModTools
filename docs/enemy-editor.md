@@ -120,7 +120,9 @@ Blender), as a `.glb` or `.gltf` file:
      Blender file to animate it in (below).
 
    It suggests a creature that some enemy already uses, so the result can be worn. **Build it on** picks another,
-   and **Size** scales it against that creature (1 is as tall). **Details** shows the full shape report.
+   and **Size** scales it against that creature (1 is as tall). **Texture** uses the model's own texture when the
+   file has one (a PNG; save a JPEG as PNG first), keeps that creature's, or takes a PNG you choose. **Details**
+   shows the full shape report.
 3. Press **Build it into my mod**. It takes up to two minutes.
 4. The editor lists the creatures that can wear it: every animation and bone they use is on it. Pick one and press
    **Make a new enemy from it**. You get a copy of that creature, with its own stats, wearing the new model.

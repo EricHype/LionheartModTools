@@ -111,6 +111,60 @@ class ImportTest(unittest.TestCase):
             self.assertEqual(bones, set(serpent.NAMES))
             self.assertTrue(listed_matches_disk(mod))
 
+    def texture_of(self, mod: Path, ref: str) -> bytes:
+        """The decoded body texture of a built model, as RGBA."""
+        import gr2_texture_writer as tw
+        lib = Library(DAT, mod)
+        info = core.model_info(lib, ref)
+        import gr2_fit as fit
+        raw = lib.read("Resources/" + info.mesh + ".MODEL.GR2")
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d) / "m.gr2"
+            p.write_bytes(raw)
+            return tw.read_back(p, fit.Template(raw).texture_index())[2]
+
+    def test_texture_choices_on_a_rigged_model(self):
+        with tempfile.TemporaryDirectory() as t:
+            t = Path(t)
+            mod = new_mod(t)
+            png = self.serpent.with_name("serpent.png")
+            g = json.loads(self.serpent.read_text())      # the same file with its texture embedded, as Blender writes
+            g.update(images=[{"uri": "serpent.png"}], textures=[{"source": 0}])
+            g["materials"][0]["pbrMetallicRoughness"] = {"baseColorTexture": {"index": 0}}
+            own = self.serpent.with_name("serpent_textured.gltf")
+            own.write_text(json.dumps(g))
+            lib = Library(DAT, mod)
+            plain, textured = imp.analyse(lib, self.serpent), imp.analyse(lib, own)
+            self.assertIsNone(plain.texture)
+            self.assertEqual(textured.texture, "png")
+            GM = "Characters/Monsters/Undead/Ghoul Male"
+            imp.build(textured, "Own Texture", mod, DAT, template=GM)                 # "model" is the default
+            imp.build(textured, "Kept Texture", mod, DAT, template=GM, texture="template")
+            imp.build(plain, "Chosen Texture", mod, DAT, template=GM, texture=png)
+            ghoul = self.texture_of(mod, GM)
+            mine = self.texture_of(mod, imp.ROOT + "/Own Texture")
+            self.assertTrue(mine != ghoul)
+            self.assertTrue(self.texture_of(mod, imp.ROOT + "/Kept Texture") == ghoul)
+            self.assertTrue(self.texture_of(mod, imp.ROOT + "/Chosen Texture") == mine)
+            with self.assertRaisesRegex(imp.ImportError_, "not a PNG"):
+                imp.build(plain, "Bad Texture", mod, DAT, template=GM, texture=own)
+
+    def test_a_fit_can_keep_the_template_texture(self):
+        with tempfile.TemporaryDirectory() as t:
+            t = Path(t)
+            mod = new_mod(t)
+            png = t / "red.png"
+            import png_io
+            png_io.write_rgb(png, 64, 64, bytes([200, 30, 30]) * 64 * 64)
+            plan = imp.analyse(Library(DAT, mod), self.thug)
+            imp.build(plan, "Red Thug", mod, DAT, texture=png)
+            imp.build(plan, "Same Thug", mod, DAT, texture="template")
+            tpl = self.texture_of(mod, plan.template)
+            self.assertTrue(self.texture_of(mod, imp.ROOT + "/Same Thug") == tpl)
+            red = self.texture_of(mod, imp.ROOT + "/Red Thug")
+            self.assertTrue(red != tpl)
+            self.assertGreater(red[0], 150)                 # the first pixel is red, near enough after encoding
+
     def test_refusals(self):
         lib = Library(DAT)
         with self.assertRaisesRegex(imp.ImportError_, "glb or .gltf"):
@@ -150,6 +204,9 @@ class WizardTest(unittest.TestCase):
             self.assertEqual(dlg.pages.currentIndex(), 1, dlg.busy.text())
             self.assertIn("own skeleton", dlg.words.text())
             self.assertFalse(dlg.size.isEnabled())
+            # the serpent file embeds no texture: keep the template's, or choose a PNG
+            self.assertEqual([dlg.texture.itemData(i) for i in range(dlg.texture.count())], ["template", "png"])
+            self.assertEqual(dlg._texture_choice(), "template")
             dlg.template.setCurrentIndex(dlg.template.findData("Characters/Monsters/Undead/Ghoul Male"))
             dlg._build()
             wait()

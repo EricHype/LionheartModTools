@@ -19,6 +19,7 @@ Every build writes only into the mod, and lists what it wrote in mod.json.
 from __future__ import annotations
 
 import re
+import tempfile
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -60,6 +61,7 @@ class Plan:
     report: str = ""                             # the route check's report, for "Details"
     animations: list[str] = field(default_factory=list)     # a rigged glTF's animation names
     same: list[str] = field(default_factory=list)           # models on the chosen skeleton: the route holds on these
+    texture: str | None = None                   # the file's own base-colour image: "png", "other" (unreadable), None
     new_ref: str = ""                            # set by build
 
     def words(self) -> str:
@@ -71,6 +73,16 @@ class Plan:
 # ---------------------------------------------------------------------------
 # analyse
 # ---------------------------------------------------------------------------
+
+def embedded_texture(path: Path) -> tuple[str | None, bytes | None]:
+    """The file's base-colour image: ("png", bytes), ("other", None) for one this can't read (a JPEG), or (None, None)."""
+    gltf, bin_data = read_gltf_or_glb(Path(path))
+    png = fit.embedded_png(gltf, bin_data, Path(path))
+    if png:
+        return "png", png
+    has = any(m.get("pbrMetallicRoughness", {}).get("baseColorTexture") for m in gltf.get("materials", []))
+    return ("other", None) if has else (None, None)
+
 
 def is_rigged(path: Path) -> bool:
     gltf, _ = read_gltf_or_glb(Path(path))
@@ -117,7 +129,7 @@ def analyse(lib: Library, mesh: Path, up: str = "y", log=lambda s: None) -> Plan
             raise ImportError_("This file has its own skeleton and animations, but no creature's animation names are "
                                "all among them (" + ", ".join(names) + "). Name the animations after a creature's, "
                                "for example Idle, Walk, Attack01, Death and the rest of the Ghoul Male's.")
-        return Plan(mesh, "rigged", ts[0], ts, animations=names, up="z")
+        return Plan(mesh, "rigged", ts[0], ts, animations=names, up="z", texture=embedded_texture(mesh)[0])
     import routecheck as rc
     try:
         m = fit.read_mesh(mesh, up)
@@ -140,7 +152,7 @@ def analyse(lib: Library, mesh: Path, up: str = "y", log=lambda s: None) -> Plan
     others.sort(key=lambda r: r.lower() not in worn)
     same = [r for r in best["skeleton"].refs if r.lower() in worn] or [best["skeleton"].name]
     return Plan(mesh, route, same[0], same + [r for r in others if r not in same], scale, extra, up,
-                rc.report(res, mesh.name), same=same)
+                rc.report(res, mesh.name), same=same, texture=embedded_texture(mesh)[0])
 
 
 def enemy_models(lib: Library) -> set[str]:
@@ -172,9 +184,10 @@ def new_ref_for(name: str) -> str:
 
 
 def build(plan: Plan, name: str, mod: Path, dat, size: float = 1.0, template: str | None = None,
-          log=lambda s: None) -> list[str]:
+          log=lambda s: None, texture="model") -> list[str]:
     """Write the model into `mod` as Characters/Monsters/Imported/<name>. size: its height as a share of the
-    template's (1 = as tall). Sets plan.new_ref. Returns the builders' log."""
+    template's (1 = as tall). texture: "model" (the file's own image, else the template's), "template", or a PNG
+    path. Sets plan.new_ref. Returns the builders' log."""
     mod, dat = Path(mod), str(dat) if dat else None
     if not (mod / "mod.json").is_file():
         raise ImportError_(f"{mod} has no mod.json, so it is not a mod folder.")
@@ -185,15 +198,32 @@ def build(plan: Plan, name: str, mod: Path, dat, size: float = 1.0, template: st
         if lib.exists(f"Cache/Models/{r}.mdl16"):
             raise ImportError_(f"There is already a model called {r.rsplit('/', 1)[-1]}; pick another name.")
     template = template or plan.template
+    if texture not in ("model", "template"):
+        texture = Path(texture)
+        if not texture.is_file() or texture.read_bytes()[:8] != b"\x89PNG\r\n\x1a\n":
+            raise ImportError_(f"{texture.name} is not a PNG image. Save the texture as PNG and choose it again.")
     out = []
     if plan.route == "rigged":
         import gr2_rig_writer as rw
         if size != 1.0:
             out.append("A rigged model keeps the size it was made at.")
-        out += rw.build(template, ref, plan.mesh, mod, dat=dat)
+        with tempfile.TemporaryDirectory() as d:
+            png = None
+            if isinstance(texture, Path):
+                png = texture
+            elif texture == "model":
+                kind, data = embedded_texture(plan.mesh)
+                if data:
+                    png = Path(d) / "skin.png"
+                    png.write_bytes(data)
+            out += rw.build(template, ref, plan.mesh, mod, dat=dat, texture=png)
     else:
         height = size * template_height(template, dat, mod) if size != 1.0 else None
         args = dict(up=plan.up, height=height)
+        if isinstance(texture, Path):
+            args["texture"] = texture
+        elif texture == "template":
+            args["keep_texture"] = True
         if plan.route == "reproportion" and template in plan.same:
             import reproportion as rp
             out += rp.build(template, ref + " Rig", plan.scale, mod, dat=dat)

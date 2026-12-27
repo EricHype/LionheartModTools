@@ -648,8 +648,9 @@ def _texture(doc: mw.Gr2Doc, index: int, png: bytes, size: int | None) -> dict:
 
 def fit(template_raw: bytes, mesh_path: Path, up: str = "y", turn: float = 0.0, warp_limbs: bool = True,
         body: str | None = None, texture: Path | None = None, texture_size: int | None = None,
-        height: float | None = None, weights: str = "bones", smooth_passes: int = 4) -> tuple[bytes, list[str]]:
-    """-> (MODEL.GR2 bytes, log)"""
+        height: float | None = None, weights: str = "bones", smooth_passes: int = 4,
+        keep_texture: bool = False) -> tuple[bytes, list[str]]:
+    """-> (MODEL.GR2 bytes, log). keep_texture: leave the template's texture even if the mesh embeds one."""
     tpl = Template(template_raw, body)
     m = read_mesh(Path(mesh_path), up)
     pos, s = place(m["pos"], tpl, turn, height)
@@ -684,6 +685,9 @@ def fit(template_raw: bytes, mesh_path: Path, up: str = "y", turn: float = 0.0, 
     log.append(f"skinned to {rep['bones']} bones")
     raw = tpl.doc.to_bytes()
     png = Path(texture).read_bytes() if texture else m["png"]
+    if keep_texture and not texture:
+        log.append("texture: the template's kept, as asked")
+        return raw, log
     if png is None:
         log.append("no texture: the mesh has no embedded PNG and --texture was not given; the template's stays")
         return raw, log

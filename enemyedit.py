@@ -271,9 +271,15 @@ class ImportWizard(QDialog):
         self.size.setValue(1.0)
         self.size.setSuffix(" x as tall")
         form.addRow("Size", self.size)
+        self.texture = QComboBox()
+        self.texture.activated.connect(self._texture_picked)
+        form.addRow("Texture", self.texture)
+        self.texture_png = None
+        self.texture_note = note("")
         v.addLayout(form)
         self.size_note = note("")
         v.addWidget(self.size_note)
+        v.addWidget(self.texture_note)
         self.details = QPlainTextEdit()
         self.details.setReadOnly(True)
         self.details.hide()
@@ -369,12 +375,51 @@ class ImportWizard(QDialog):
         self.size.setEnabled(plan.route != "rigged")
         self.details.setPlainText(plan.report or "Animations in the file: " + ", ".join(plan.animations))
         self._template_changed()
+        self._fill_textures()
         self.pages.setCurrentIndex(1)
+
+    def _fill_textures(self):
+        """The file's own texture first when it has a readable one; the template's; a PNG chosen by hand."""
+        keep = self.texture.currentData()
+        self.texture.blockSignals(True)
+        self.texture.clear()
+        if self.plan.texture == "png":
+            self.texture.addItem("The model's own texture", "model")
+        t = self.template.currentData() or self.plan.template
+        self.texture.addItem(f"Keep {t.rsplit('/', 1)[-1]}'s texture", "template")
+        self.texture.addItem("Choose a PNG..." if self.texture_png is None
+                             else f"This PNG: {self.texture_png.name}", "png")
+        if self.texture_png is not None:
+            self.texture.setCurrentIndex(self.texture.count() - 1)
+        elif keep and self.texture.findData(keep) >= 0:
+            self.texture.setCurrentIndex(self.texture.findData(keep))
+        self.texture.blockSignals(False)
+        self.texture_note.setText("Its own texture is a JPEG or another format the editor can't read: save it as PNG "
+                                  "and choose it with Choose a PNG." if self.plan.texture == "other" else "")
+        self.texture_note.setVisible(self.plan.texture == "other")
+
+    def _texture_picked(self, i):
+        if self.texture.itemData(i) != "png":
+            return
+        f, _ = QFileDialog.getOpenFileName(self, "Choose a texture", "", "PNG images (*.png)")
+        if f:
+            self.texture_png = Path(f)
+        self._fill_textures()
+        if not f and self.texture_png is None:
+            self.texture.setCurrentIndex(0)
+
+    def _texture_choice(self):
+        d = self.texture.currentData()
+        if d == "png":
+            return self.texture_png or "template"
+        return d or "template"
 
     def _template_changed(self, *_):
         if self.plan is None:
             return
         t = self.template.currentData()
+        if self.texture.count():
+            self._fill_textures()
         if self.plan.route == "rigged":
             self.size_note.setText("A model with its own skeleton keeps the size it was made at.")
         elif t not in self.plan.same and self.plan.route in ("reproportion", "new skeleton"):
@@ -387,6 +432,7 @@ class ImportWizard(QDialog):
     def _build(self):
         plan, name, mod, vanilla = self.plan, self.name.text(), self.mod, self.vanilla
         template, size, entries = self.template.currentData(), self.size.value(), self.entries
+        texture = self._texture_choice()
 
         def work():
             if plan.route == "rigged":               # what the rig writer would accept but the game or editor would not
@@ -394,7 +440,7 @@ class ImportWizard(QDialog):
                 if probs:
                     raise importer.ImportError_("It can't be built on " + template.rsplit("/", 1)[-1] + " yet:\n\n"
                                                 + "\n".join("- " + x for x in probs))
-            log = importer.build(plan, name, mod, vanilla, size, template)
+            log = importer.build(plan, name, mod, vanilla, size, template, texture=texture)
             lib = Library(vanilla, mod)
             return log, importer.compatible(lib, plan.new_ref, entries, template)
         self._run("Building the model into your mod (up to two minutes)...", work, self._built)
