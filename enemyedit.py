@@ -21,7 +21,7 @@ import tempfile
 
 from PySide6.QtCore import QSettings, Qt, QThread, QUrl, Signal
 from PySide6.QtMultimedia import QAudioOutput, QMediaPlayer
-from PySide6.QtGui import QAction, QFontDatabase, QKeySequence, QUndoCommand, QUndoStack
+from PySide6.QtGui import QAction, QDesktopServices, QFontDatabase, QKeySequence, QPixmap, QUndoCommand, QUndoStack
 from PySide6.QtWidgets import (
     QApplication, QComboBox, QDialog, QDialogButtonBox, QDockWidget, QDoubleSpinBox, QFileDialog,
     QFormLayout, QGridLayout, QGroupBox, QHBoxLayout, QInputDialog, QLabel, QLineEdit, QListWidget,
@@ -33,6 +33,7 @@ import canedit
 import canedit_core
 import enemyedit_core as core
 import enemyedit_import as importer
+import artcheck
 import blender_kit as kit
 import enemyedit_reach as reach
 import itemedit
@@ -305,6 +306,15 @@ class ImportWizard(QDialog):
         self.done_words = QLabel()
         self.done_words.setWordWrap(True)
         v.addWidget(self.done_words)
+        self.art_pic = QLabel()                  # the art check's lineup: the new model beside shipped peers
+        self.art_pic.setAlignment(Qt.AlignCenter)
+        self.art_pic.hide()
+        v.addWidget(self.art_pic)
+        self.art_words = QLabel()
+        self.art_words.setWordWrap(True)
+        self.art_words.setTextFormat(Qt.RichText)
+        self.art_words.linkActivated.connect(lambda url: QDesktopServices.openUrl(QUrl.fromLocalFile(url)))
+        v.addWidget(self.art_words)
         self.wearers = QListWidget()
         v.addWidget(self.wearers, 1)
         self.log = QPlainTextEdit()
@@ -312,6 +322,10 @@ class ImportWizard(QDialog):
         self.log.hide()
         v.addWidget(self.log, 1)
         row = QHBoxLayout()
+        self.art_button = QPushButton("Check its art again")
+        self.art_button.clicked.connect(self._art_check)
+        self.art_button.hide()
+        row.addWidget(self.art_button)
         show = QPushButton("What was written")
         show.clicked.connect(lambda: self.log.setVisible(not self.log.isVisible()))
         row.addWidget(show)
@@ -335,7 +349,7 @@ class ImportWizard(QDialog):
 
     def _run(self, text: str, fn, then):
         self.busy.setText(text)
-        for b in (self.check_button, self.build_button, self.make_button):
+        for b in (self.check_button, self.build_button, self.make_button, self.art_button):
             b.setEnabled(False)
         self.worker = Worker(fn)
         self.worker.done.connect(lambda r: self._finished(r, then))
@@ -343,8 +357,9 @@ class ImportWizard(QDialog):
 
     def _finished(self, result, then):
         self.busy.setText("")
-        for b in (self.check_button, self.build_button, self.make_button):
+        for b in (self.check_button, self.build_button, self.make_button, self.art_button):
             b.setEnabled(True)
+        self.make_button.setEnabled(self.pages.currentIndex() != 2 or self.wearers.count() > 0)
         if isinstance(result, Exception):
             QMessageBox.warning(self, APP, str(result))
             return
@@ -467,6 +482,58 @@ class ImportWizard(QDialog):
                                     "can wear it as it is: none uses only animations it has. Close, then use "
                                     "Change the model on a creature to see what's missing.")
         self.pages.setCurrentIndex(2)
+        self._art_check()
+
+    def _blender(self):
+        settings = getattr(self.parent(), "settings", None)
+        try:
+            return artcheck.blender_path(settings.value("blender") if settings is not None else None)
+        except FileNotFoundError:
+            return None
+
+    def _art_check(self):
+        """Render it beside the shipped creatures nearest on the art measures, and say what stands out: the step
+        that would have caught the first serpent (murky, grey, three times the triangles) before anyone saw it."""
+        blender = self._blender()
+        if blender is None:
+            self.art_words.setText("Its art can't be checked here without Blender. Install it (blender.org), then "
+                                   "check it beside the game's creatures with <i>python artcheck.py check "
+                                   f"\"{self.new_ref}\" --mod &lt;your mod&gt;</i>.")
+            return
+        vanilla, mod, ref = self.vanilla, self.mod, self.new_ref
+        built_on = self.template.currentData() or self.plan.template
+
+        def work():
+            lib = Library(vanilla, mod)
+            # its own kind first: the creature it was built on, if the game ships it; the nearest fill the rest
+            peers = [built_on] if lib.in_vanilla("Cache/Models/" + built_on + ".mdl16") else []
+            folder = artcheck.check(lib, ref, peers, blender, log=lambda s: None, fill=4 - len(peers))
+            return artcheck.summary(folder)
+        self._run("Checking how it looks beside the game's creatures (about a minute)...", work, self._art_done)
+
+    def _art_done(self, s):
+        pic = QPixmap(str(s["lineup"]))
+        if not pic.isNull():
+            self.art_pic.setPixmap(pic.scaledToWidth(min(580, pic.width()), Qt.SmoothTransformation))
+            self.art_pic.show()
+            self.resize(max(self.width(), 640), max(self.height(), 820))
+        name = self.new_ref.rsplit("/", 1)[-1]
+        peers = ", ".join(s["peers"]) or "the nearest shipped creatures"
+        if s["edges"] is None:
+            verdict = "There is no shipped baseline to compare it with."
+        elif s["share"] < 0.2:
+            verdict = (f"<b>It may look out of place.</b> {s['edges']} of its measures are at the edge of the shipped "
+                       f"range, more than {1 - s['share']:.0%} of the game's models (most have {s['median']}).")
+        else:
+            verdict = (f"{s['edges']} of its measures are at the edge of the shipped range; most of the game's models "
+                       f"have {s['median']}, so that alone doesn't make it stand out.")
+        outside = "".join(f"<li>{x}</li>" for x in s["outside"][:6])
+        self.art_words.setText(
+            f"<b>Art check:</b> {name} beside {peers}, as the player sees them (top) and up close (bottom). Do its "
+            f"light and colour sit with theirs, and can you tell what it is and which way it faces? {verdict}"
+            + (f"<ul>{outside}</ul>" if outside else " ")
+            + f"<a href='{s['report']}'>Open the full report</a>, which says what to change for each.")
+        self.art_button.show()
 
     def _make(self):
         it = self.wearers.currentItem()

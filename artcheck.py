@@ -32,6 +32,7 @@ import argparse
 import json
 import math
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -392,7 +393,9 @@ Look at lineup.png: the top row is what the player sees, the bottom row is the d
 """
 
 
-def check(lib: Library, ref: str, peers: list[str], blender: Path, log=print) -> Path:
+def check(lib: Library, ref: str, peers: list[str], blender: Path, log=print, fill: int = 0) -> Path:
+    """Measure and render `ref` beside `peers` (names matched against the shipped models); with none, or with
+    `fill`, the shipped models nearest on the measures make up the lineup to four."""
     base = json.loads(BASELINE.read_text())["models"] if BASELINE.is_file() else {}
     if not base:
         log("no artcheck_baseline.json: run `python artcheck.py baseline` first for the shipped ranges")
@@ -400,7 +403,8 @@ def check(lib: Library, ref: str, peers: list[str], blender: Path, log=print) ->
     shipped = baseline_refs(lib) if not base else list(base)
     chosen = []
     for p in peers:
-        hits = [r for r in shipped if p.lower() in r.lower() and r != ref]
+        hits = ([r for r in shipped if r.lower() == p.lower()]          # a full path names one model exactly
+                or [r for r in shipped if p.lower() in r.lower() and r != ref])
         if not hits:
             raise ValueError(f"no shipped model matches {p!r}")
         chosen += [h for h in hits[:1] if h not in chosen]
@@ -410,10 +414,11 @@ def check(lib: Library, ref: str, peers: list[str], blender: Path, log=print) ->
     with tempfile.TemporaryDirectory() as d:
         pics = render(lib, [ref] + chosen, Path(d), blender, log)
     mine.update(figure_stats(*pics[ref][:3]))
-    if not chosen and base:
-        chosen = nearest(base, mine, 4)
+    if (not chosen or fill) and base:
+        extra = [r for r in nearest(base, mine, 4 + len(chosen)) if r not in chosen][:fill or 4]
+        chosen += extra
         with tempfile.TemporaryDirectory() as d:
-            pics.update(render(lib, chosen, Path(d), blender, log))
+            pics.update(render(lib, extra, Path(d), blender, log))
     order = [ref] + [c for c in chosen if c in pics]
     w, h, rgb = lineup([pics[r] for r in order])
     png_io.write_rgb(folder / "lineup.png", w, h, rgb)
@@ -456,6 +461,24 @@ def check(lib: Library, ref: str, peers: list[str], blender: Path, log=print) ->
     (folder / "report.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
     log(f"wrote {folder / 'report.md'} and lineup.png")
     return folder
+
+
+def summary(folder: Path) -> dict:
+    """What a report found, for a dialog: {'edges', 'share', 'median', 'outside': [lines], 'peers': [names],
+    'lineup', 'report'}. edges is None when there was no baseline to compare with."""
+    text = (Path(folder) / "report.md").read_text(encoding="utf-8")
+    out = {"edges": None, "share": None, "median": None, "outside": [], "peers": [],
+           "lineup": Path(folder) / "lineup.png", "report": Path(folder) / "report.md"}
+    m = re.search(r"(\d+) measures sit in the outer 15%.*?; (\d+)% of shipped models have that many or more "
+                  r"\(median (\d+)\)", text)
+    if m:
+        out["edges"], out["share"], out["median"] = int(m.group(1)), int(m.group(2)) / 100, int(m.group(3))
+    sect = text.split("## Outside the shipped range", 1)[-1].split("\n## ", 1)[0]
+    out["outside"] = [ln[2:] for ln in sect.splitlines() if ln.startswith("- ") and not ln.startswith("- nothing")]
+    m = re.search(r"lineup\.png, left to right: (.+)\.", text)
+    if m:
+        out["peers"] = m.group(1).split(", ")[1:]
+    return out
 
 
 def main(argv=None) -> int:

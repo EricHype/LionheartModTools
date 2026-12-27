@@ -40,7 +40,8 @@ for job in spec["jobs"]:
             o.matrix_world = (mathutils.Matrix.Scale(s, 4) @ mathutils.Matrix.Rotation(-math.pi / 2, 4, "X")
                               @ o.matrix_world)
     arm = next((o for o in scene.objects if o.type == "ARMATURE"), None)
-    acts = sorted(bpy.data.actions, key=lambda a: (not a.name.lower().startswith("idle"), a.name))
+    want = (job.get("action") or "idle").lower()          # a job may name another action and a point in it ("at")
+    acts = sorted(bpy.data.actions, key=lambda a: (not a.name.lower().startswith(want), a.name))
     pose = "rest"
     if arm and acts:
         act = acts[0]
@@ -48,7 +49,8 @@ for job in spec["jobs"]:
         arm.animation_data.action = act
         if hasattr(arm.animation_data, "action_slot") and getattr(act, "slots", None):
             arm.animation_data.action_slot = act.slots[0]
-        scene.frame_set(int(act.frame_range[0]))
+        f0, f1 = act.frame_range
+        scene.frame_set(int(round(f0 + (f1 - f0) * float(job.get("at", 0.0)))))
         pose = act.name
     dg = bpy.context.evaluated_depsgraph_get()
     pts = []

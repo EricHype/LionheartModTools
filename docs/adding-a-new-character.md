@@ -350,7 +350,24 @@ template: the rig writer does not rescale, and the first serpent was three Ghoul
 - Proven in game 2026-12-25: built over the test mod's Grave Ghoul and summoned, it came out beside the player, turned
   to face them and killed them in three strikes (13, 9, 11) with the can's `Sequence Name=Attack`; its tail took a
   different curve in each frame. `tests/test_serpent.py`.
-- It reads dark in the game: the texture is a dark olive and the engine lights it less than the Blender preview.
+- That first serpent read dark and murky in the game, and its art had never been checked. Its triangles were wound
+  inside out (0.7% facing out; every shipped body mesh has 98% or more), its only pale part was the belly the camera
+  never sees, it had no eyes, and its strike nodded the head into the ground. The example now winds counter-clockwise
+  from outside, paints the head apart from the body (cap, eye stripe, amber eyes, pale chin) and the back in big
+  saddles with pale rims, has 640 triangles, and strikes by straightening an S-coiled neck with the head held level.
+  It sits at the edge on three art measures (the shipped median) and read in game 2026-12-26 as the Sand Serpent.
+  The import and the kit's check now refuse a model wound inside out. See [art-check.md](art-check.md).
+- **The mouth.** The head's skin splits along the mouth line from the back of the head to the snout: the lips are
+  doubled, the upper copy moving with the head and the lower with the jaw, so the jaw opens without stretching the
+  head. Inside are a dark-red palate and floor and two ivory fangs on the upper jaw, short enough to stay inside the
+  shut mouth (`tests/test_serpent.py` checks it). A positive pitch opens the jaw, forward and down as every bone in
+  the example; the jaw opened upward through the head in every clip until 2026-12-26.
+- **The strike.** It draws back into an S while the front of the body curls sideways and the jaw opens, holds the
+  mouth wide through the throw, and shuts it on the blow, then recoils. Attack01 lands at 55% (`HITS` in the
+  script), later than the Ghoul Male's 28%, so the reach back has time to read. **After building it, set Attack01's
+  strike to 55% with Strike timing... in the enemy editor**, or the damage lands before the bite; Attack02 keeps the
+  Ghoul's 73%. Proven in game 2026-12-26: the Sand Serpent built this way, at 55%, killed the player (6, 5, 5); it
+  struck from behind the player, so the bot's frames do not show the mouth.
 
 ## Recipe G — a generated or downloaded mesh on a shipped creature
 

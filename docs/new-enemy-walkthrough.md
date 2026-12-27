@@ -53,8 +53,15 @@ Press **Import a model...** at the top of the editor.
    It suggests a creature some enemy already uses, so the result can be worn. You can change **Build it on**, set
    **Size** against that creature (1 is as tall), and choose the **Texture**: the model's own, the creature's, or a
    PNG. **Details** shows the full shape report.
-3. Press **Build it into my mod** (up to two minutes).
-4. The editor lists the creatures that can wear the new model. Pick one and press **Make a new enemy from it**: you
+3. Press **Build it into my mod** (up to two minutes). A file wound inside out is refused first: its faces point
+   inward and the game would draw it dark and hollow. In Blender, select all in Edit Mode, use Mesh > Normals >
+   Recalculate Outside, and export again.
+4. **Check its art.** The editor renders it beside the creature it was built on and the shipped models nearest on
+   the art measures, as the player sees them and up close, and lists what stands out (it needs Blender; about a
+   minute). Ask: can you tell what it is and which way it faces, and do its light and colour sit with the others?
+   **Open the full report** says what to change for each "no". Fix it before going on: passing in the game proves it
+   works, not that it fits in.
+5. The editor lists the creatures that can wear the new model. Pick one and press **Make a new enemy from it**: you
    get a copy of that creature, with its own stats, wearing the new model. Go to step 4.
 
 The model is saved as `Characters/Monsters/Imported/<name>`.
@@ -119,15 +126,25 @@ carries its generator's licence: FLUX.1-schnell (Apache 2.0) and TRELLIS (MIT), 
 
 ## Worked example: the serpent
 
-1. **Rig:** a snake with a 19-bone skeleton (a tail of eight, a neck of five, a head and a jaw) and a scale texture.
-   This one was made in code (`examples/serpent/build_serpent.py`); an artist would make it in Blender.
+1. **Rig:** a snake with a 19-bone skeleton (a tail of eight, a neck of five, a head and a jaw) and a texture with
+   its head painted apart from its body. This one was made in code (`examples/serpent/build_serpent.py`); an artist
+   would make it in Blender.
 2. **Kit:** **Make a Blender kit...** on the Ghoul Male, starting from the serpent's rig. Every action was animated
-   for a snake: a sway at rest, waves down the body to move, a lunge with the jaw open on STRIKE, a roll onto its
-   side to die. (This was done by `examples/serpent/animate_kit.py`, keying it as an artist would.)
+   for a snake: a sway at rest, waves down the body to move, a strike that draws the neck back into an S and throws
+   the head forward with the jaw open on STRIKE, a roll onto its side to die. (This was done by
+   `examples/serpent/animate_kit.py`, keying it as an artist would.)
 3. **Import:** "It brings its own skeleton and animations", built on the Ghoul Male. Texture: the serpent's PNG.
+   Its Attack01 bite lands later than the Ghoul's, so **Strike timing...** moves that strike from 28% to 55%.
 4. **Enemy:** made from the Ghoul Male, so it kept the ghoul's diseased bite.
-5. **In game** (2026-12-26): it came out beside the player, faced them, and killed them in three strikes (6, 5, 6),
-   in its own olive scales.
+5. **In game** (2026-12-26): it came out beside the player, faced them, and killed them in three strikes (6, 5, 6).
+
+**It worked, and it didn't fit in.** That first serpent never had its art checked. Checked afterwards, it sat at the
+edge of the shipped range on six measures: murky and grey on screen, three times the triangles, one flat olive with
+no eyes, and a strike that nodded its head into the ground. Two causes were invisible in a summary of the numbers:
+its triangles were wound inside out, so the game drew it dark whatever its texture, and its pale belly was
+underneath, where the camera never looks. The rebuilt one (640 triangles, dark saddles with pale rims, a dark cap, a
+pale throat, amber eyes, the strike above) is at the edge on three, as the median shipped model is, and its saddles
+and eyes read in the game. The art check in step 2 and the inside-out refusal exist because of it.
 
 ## When something goes wrong
 
@@ -138,7 +155,9 @@ carries its generator's licence: FLUX.1-schnell (Apache 2.0) and TRELLIS (MIT), 
 | "It is lying down" on import | It was exported with +Y Up ticked. Export again with it unticked. |
 | "Its own texture ... can't be read" | The texture is a JPEG. Save it as PNG and choose it under Texture. |
 | The summon shows nothing | Test menus made before 2026-12-26 could place a summon up to 300 units away, out of sight. Remove the summon with **Test menu...** and add it again. |
-| It looks much darker than in Blender | The game lights models less than Blender's preview. Brighten the texture. |
+| It looks much darker than in Blender | First check it isn't inside out (the import refuses that now). Otherwise the game lights models less than Blender's preview: brighten the texture and check its art again. |
+| "It is inside out" on import | Its faces point inward. In Blender, select all in Edit Mode, Mesh > Normals > Recalculate Outside, and export again. |
+| It's hard to tell what it is at game size | Its light and dark come in pieces too small to survive at 50 pixels tall. Paint big masses (a dark back and a pale throat, bands, a light face) and bright eyes, and check its art again. |
 | A long creature's tail seems to stand up | The game's camera looks down at an angle, so a tail lying on the ground and pointing away rises up the screen. Its shadow beside it on the ground tells you. |
 | The hit lands before or after the blow | When a strike lands comes from the creature it's built on, as a share of the animation. Move it with **Strike timing...** on the Model card, or put the blow on the kit's STRIKE marker. |
 | It wears another creature's head, gloves or boots | A fitted model keeps the other parts of the creature it's built on. Build it on a creature with one mesh. |

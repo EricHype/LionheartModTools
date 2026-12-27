@@ -114,3 +114,29 @@ elbow, its hand 5 units in front of the hand bone (the Ghoul Male's sits within 
 behind it. gr2_fit's warp now centres each slice of the outstretched forearm and hand on the arm line before the
 A-pose swing; the hand sits 0.9 units off it, and the hands hang straight from the forearms in the walk. What is
 left is shape: the generated hands are short red mittens where the Ghoul Male has long claws.
+
+## Second use: the serpent (2026-12-26)
+
+The serpent was built, animated in a Blender kit, imported and fought in the game before anyone ran this. The user
+saw at once that it didn't fit in: wrong colour and no eyes. Run then, the check said the same: at the edge on 6
+measures (20% of shipped models have that many), on screen murky (light-dark spread 0.09) and grey (0.01), 2,328
+triangles.
+
+- **Inside out.** Nearly all its triangles faced inward (0.7% facing out). The game and the render both drew it
+  dark whatever the texture held; repainting alone would not have fixed it. No
+  measure names winding: it shows only as murky on screen. The import and `blender_kit.py check` now refuse a model
+  under 50% facing out and warn under 90%; every shipped body mesh has 98% or more (median 99.8%).
+- **The wrong side painted.** Its one pale area was the belly, which the game's camera never sees. The rebuilt
+  texture puts the light and dark where the camera looks: big dark saddles with pale rims down the back, a dark
+  cap, a pale throat, and amber eyes painted on the head (the shipped creatures' eyes are painted too).
+- **Graded too far.** The first repaint was black and cream, and the check flagged it light (0.41), harsh (0.53)
+  and saturated (0.22) against the Ghoul Male's 0.26, 0.37 and 0.11. Muted to a dull olive-brown, it sits at 0.32,
+  0.35 and 0.14.
+
+After: 640 triangles, at the edge on 3 measures (the shipped median; 61% of shipped models have as many), on-screen
+spread 0.13 against the shipped 5% mark of 0.14. In game its saddles, pale throat and eyes read at play size.
+
+**The import runs it now.** The import wizard's last page runs the check as soon as the model is built, before a
+creature is made from it. With no peers named it puts the creature the model was built on first, if the game ships
+it, and fills the lineup with the nearest on the measures (`check(..., fill=)`); a full model path names one model
+exactly, where a name fragment takes the first match.

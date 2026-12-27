@@ -112,11 +112,28 @@ def _cross(a, b):
     return (a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0])
 
 
-BODY_V = 0.75          # the body's share of the texture, tail tip at 0; the head is painted in HEAD_V to 1
-HEAD_V = 0.79
+BODY_V = 0.75          # the body's share of the texture, tail tip at 0
+HEAD_V = 0.79          # the head is painted from HEAD_V to HEAD_END
+HEAD_END = 0.955
+MOUTH_UV = (0.25, 0.983)   # solid patches above the head: the inside of the mouth, and the fangs
+FANG_UV = (0.75, 0.983)
+UPPER = {6, 7, 8, 0, 1, 2}     # ring columns of the upper head (0 the back); 2 and 6 are the lips
+LOWER = {2, 3, 4, 5, 6}        # the jaw's; its lips are copies of 2 and 6 that move with the jaw
+
+
+def _weights(ww: dict) -> tuple[list, list]:
+    items = sorted(ww.items(), key=lambda e: -e[1])[:4]
+    tot = sum(v for _, v in items)
+    return ([NAMES.index(b) for b, _ in items] + [0] * (4 - len(items)),
+            [v / tot for _, v in items] + [0.0] * (4 - len(items)))
 
 
 def build_mesh(sides=8):
+    """The body as rings round the centre line. Behind the head the rings are whole; from the back of the head to
+    the snout the skin splits along the mouth line, the upper half moving with the head and the lower with the jaw,
+    so the mouth opens. Inside it are a palate and a floor painted as the mouth, and two fangs on the upper jaw, short
+    enough to stay inside it when it shuts."""
+    assert sides == 8, "the mouth's columns are laid out for eight sides"
     line = centre_line()
     L = [0.0]
     for (a, _, _), (b, _, _) in zip(line, line[1:]):
@@ -124,17 +141,40 @@ def build_mesh(sides=8):
     total = L[-1]
     head_from = line.index(next(x for x in line if x[1] == LINE.index("Bip01 Head")))
     s_head = L[head_from]
-    ring = sides + 1                                         # a repeated first column closes the texture's seam
+    rings = len(line)
     pos, nrm, uv, joints, weights, idx = [], [], [], [], [], []
+
+    def vert(p, n, t, ww):
+        pos.append(tuple(p))
+        nrm.append(_norm(n))
+        uv.append(t)
+        j, w = _weights(ww)
+        joints.append(j)
+        weights.append(w)
+        return len(pos) - 1
+
+    def tri(a, b, c):
+        """add a triangle wound to face the way its vertices' normals point"""
+        u = [pos[b][k] - pos[a][k] for k in range(3)]
+        v = [pos[c][k] - pos[a][k] for k in range(3)]
+        fn = _cross(u, v)
+        if sum(fn[k] * (nrm[a][k] + nrm[b][k] + nrm[c][k]) for k in range(3)) < 0:
+            b, c = c, b
+        idx.extend((a, b, c))
+
+    col = []                   # col[ring][k]: the vertex at column k; low[ring][k]: the jaw's lip copy
+    low = []
+    frame = []                 # (centre, side, up, radius) per ring
     for r_i, ((c, j, f), s) in enumerate(zip(line, L)):
-        nxt = line[min(r_i + 1, len(line) - 1)][0]
+        nxt = line[min(r_i + 1, rings - 1)][0]
         prv = line[max(r_i - 1, 0)][0]
         T = _norm(tuple(nxt[k] - prv[k] for k in range(3)))      # towards the snout
         side = _norm(_cross(T, (0.0, 0.0, 1.0)))                    # creature's left or right; the ring's x
         up = _norm(_cross(side, T))
-        u_s = s / total
-        r = radius(u_s)
+        r = radius(s / total)
+        frame.append((c, side, up, r))
         in_head = r_i >= head_from
+        split = r_i > head_from
         own = owner(LINE[j], LINE[j + 1])
         prev_own = owner(LINE[j - 1], LINE[j]) if j > 0 else own
         next_own = owner(LINE[j + 1], LINE[j + 2]) if j + 2 < len(LINE) else own
@@ -145,40 +185,90 @@ def build_mesh(sides=8):
         elif f > 0.7 and next_own != own:
             b = 0.5 * (f - 0.7) / 0.3
             w = {own: 1 - b, next_own: b}
-        v = BODY_V * s / s_head if not in_head else HEAD_V + (1 - HEAD_V) * (s - s_head) / (total - s_head)
-        for k in range(ring):
+        v = BODY_V * s / s_head if not in_head else HEAD_V + (HEAD_END - HEAD_V) * (s - s_head) / (total - s_head)
+        row, lrow = [], {}
+        for k in range(sides + 1):                                   # a repeated first column closes the seam
             a = 2 * math.pi * k / sides                              # 0 on the back, pi under the belly
             sx, sz = (1.35, 0.75) if in_head else (1.15, 0.9)      # a flattened head; the body a little wide
             d = tuple(side[m] * math.sin(a) * sx + up[m] * math.cos(a) * sz for m in range(3))
-            pos.append(tuple(c[m] + d[m] * r for m in range(3)))
-            nrm.append(_norm(d))
-            uv.append((k / sides, v))
-            ww = dict(w)
-            if in_head and math.cos(a) < 0.2:                       # the lower head is the jaw
-                jw = min(1.0, (0.2 - math.cos(a)) / 0.6)
-                ww = {b: v * (1 - jw) for b, v in ww.items()}
-                ww["Bip01 Jaw"] = ww.get("Bip01 Jaw", 0.0) + jw
-            items = sorted(ww.items(), key=lambda e: -e[1])[:4]
-            tot = sum(v for _, v in items)
-            joints.append([NAMES.index(b) for b, _ in items] + [0] * (4 - len(items)))
-            weights.append([v / tot for _, v in items] + [0.0] * (4 - len(items)))
-    rings = len(line)
+            p = tuple(c[m] + d[m] * r for m in range(3))
+            if split:
+                ww = {"Bip01 Jaw": 1.0} if k % sides in (3, 4, 5) else dict(w)
+            else:
+                ww = dict(w)
+                if in_head and math.cos(a) < 0.2:                   # the back corner of the mouth: blended
+                    jw = min(1.0, (0.2 - math.cos(a)) / 0.6)
+                    ww = {bn: x * (1 - jw) for bn, x in ww.items()}
+                    ww["Bip01 Jaw"] = ww.get("Bip01 Jaw", 0.0) + jw
+            row.append(vert(p, d, (k / sides, v), ww))
+            if split and k in (2, 6):
+                lrow[k] = vert(p, d, (k / sides, v), {"Bip01 Jaw": 1.0})
+        col.append(row)
+        low.append(lrow)
+
+    def at(r_i, k, quad):
+        """column k of ring r_i as the quad starting at column `quad` sees it: the jaw's lip copy on the jaw side"""
+        if k in low[r_i] and ((k == 2 and quad == 2) or (k == 6 and quad == 5)):
+            return low[r_i][k]
+        return col[r_i][k]
+
     for r_i in range(rings - 1):
         for k in range(sides):
-            a0, a1 = r_i * ring + k, r_i * ring + k + 1
-            b0, b1 = a0 + ring, a1 + ring
-            idx += [a0, b1, b0, a0, a1, b1]                   # counter-clockwise seen from outside, as glTF wants
-    # caps: the tail tip and the snout close to a point
-    for end, r_i in ((line[0][0], 0), (line[-1][0], rings - 1)):
-        c = len(pos)
-        pos.append(end)
-        nrm.append(_norm(tuple(end[m] - line[1 if r_i == 0 else -2][0][m] for m in range(3))))
-        uv.append((0.5, 0.0 if r_i == 0 else 1.0))
-        joints.append(list(joints[r_i * ring]))
-        weights.append(list(weights[r_i * ring]))
-        for k in range(sides):
-            a0, a1 = r_i * ring + k, r_i * ring + k + 1
-            idx += [a1, a0, c] if r_i == 0 else [a0, a1, c]
+            a0, a1 = at(r_i, k, k), at(r_i, k + 1, k)
+            b0, b1 = at(r_i + 1, k, k), at(r_i + 1, k + 1, k)
+            tri(a0, b1, b0)
+            tri(a0, a1, b1)
+
+    # the tail tip closes to a point; the snout to two, one for each jaw
+    c0 = vert(line[0][0], tuple(line[0][0][m] - line[1][0][m] for m in range(3)), (0.5, 0.0),
+              dict(zip(*[[NAMES[i] for i in joints[col[0][0]]], weights[col[0][0]]])))
+    for k in range(sides):
+        tri(col[0][k], col[0][k + 1], c0)
+    end, last = line[-1][0], rings - 1
+    out = tuple(end[m] - line[-2][0][m] for m in range(3))
+    tip_up = vert(end, out, (0.5, HEAD_END), {"Bip01 Head": 1.0})
+    tip_lo = vert(end, out, (0.5, HEAD_END), {"Bip01 Jaw": 1.0})
+    for k in range(sides):
+        if k in (2, 3, 4, 5):
+            tri(at(last, k, k), at(last, k + 1, k), tip_lo)
+        else:
+            tri(col[last][k], col[last][k + 1], tip_up)
+
+    # inside the mouth: a palate along the upper lips and a floor just below the lower ones
+    pal, flo = [], []
+    for r_i in range(head_from, rings):
+        c, side, up, r = frame[r_i]
+        down = tuple(-x for x in up)
+        lips = [pos[col[r_i][k]] for k in (2, 6)]
+        jw = {"Bip01 Jaw": 1.0} if r_i > head_from else dict(zip([NAMES[i] for i in joints[col[r_i][3]]],
+                                                                  weights[col[r_i][3]]))
+        hw = dict(zip([NAMES[i] for i in joints[col[r_i][2]]], weights[col[r_i][2]]))
+        pal.append([vert(lp, down, MOUTH_UV, hw) for lp in lips])
+        sunk = [tuple(lp[m] + (c[m] - lp[m]) * 0.1 - up[m] * 0.12 * r for m in range(3)) for lp in lips]   # inside the skin
+        flo.append([vert(sp, up, MOUTH_UV, jw) for sp in sunk])
+    for q in range(len(pal) - 1):
+        for strip in (pal, flo):
+            (a0, a1), (b0, b1) = strip[q], strip[q + 1]
+            tri(a0, a1, b1)
+            tri(a0, b1, b0)
+
+    # two fangs hanging from the upper jaw, inside the closed mouth
+    q = head_from + round(0.6 * (rings - 1 - head_from))
+    c, side, up, r = frame[q]
+    fwd = _norm(_cross(up, side))
+    down = tuple(-x for x in up)
+    for k in (2, 6):
+        lip = pos[col[q][k]]
+        base = tuple(lip[m] + (c[m] - lip[m]) * 0.4 + up[m] * 0.04 * r for m in range(3))
+        tip = tuple(base[m] - up[m] * 0.58 * r for m in range(3))      # inside the jaw when shut
+        ring3 = []
+        for i in range(3):
+            ang = 2 * math.pi * i / 3
+            off = tuple((side[m] * math.cos(ang) + fwd[m] * math.sin(ang)) * 0.14 * r for m in range(3))
+            ring3.append(vert(tuple(base[m] + off[m] for m in range(3)), off, FANG_UV, {"Bip01 Head": 1.0}))
+        t = vert(tip, down, FANG_UV, {"Bip01 Head": 1.0})
+        for i in range(3):
+            tri(ring3[i], ring3[(i + 1) % 3], t)
     return pos, nrm, uv, joints, weights, idx
 
 
@@ -228,8 +318,10 @@ def texture(size=256) -> bytes:
                     col = _mix(col, BELLY, (-0.3 - back) / 0.15)
                 if t > 0.93:                                  # the neck runs into the head's cap
                     col = _mix(col, SADDLE, (t - 0.93) / 0.07 * max(back, 0.0))
+            elif v > HEAD_END + 0.005:
+                col = (78, 22, 24) if u < 0.5 else (226, 214, 184)    # the mouth's inside, and the fangs
             else:
-                h = (v - HEAD_V) / (1 - HEAD_V)               # the back of the head 0 .. the snout 1
+                h = min((v - HEAD_V) / (HEAD_END - HEAD_V), 1.0)  # the back of the head 0 .. the snout 1
                 side = abs(math.sin(2 * math.pi * u))
                 col = SADDLE if back > 0.55 else BASE
                 if 0.15 < back <= 0.55 and h < 0.62:
@@ -280,17 +372,36 @@ def _env(t, a, b, c, d):
 
 COIL = [-30, -22, 34, 28, -10]     # neck pitches drawn back into an S, the head held level
 THROW = [24, 20, 10, -12, -18]     # the S straightened and thrown forward
+BODY_COIL = [16, -22, 14]          # the front of the body curled sideways (Tail1..3 yaw) while it draws back
+# When each strike's blow lands, as a share of the clip. Attack01 lands later than the Ghoul Male's 28% so the reach
+# back has time to read; set the built model's timing to match with Strike timing... in the enemy editor (55%), or
+# the damage lands before the bite.
+HITS = {"Attack01": 0.55, "Attack02": 0.73}
+
+
+def coil_env(f: float, hit: float) -> float:
+    return _env(f, 0.04, hit - 0.14, hit - 0.08, hit - 0.02)
+
+
+def throw_env(f: float, hit: float) -> float:
+    return _env(f, hit - 0.08, hit, hit + 0.06, min(1.0, hit + 0.4))
+
+
+def gape(f: float, hit: float) -> float:
+    """the jaw (a positive pitch opens it: forward and down, as every bone here): opens as it draws back, wide through the throw, snaps shut on the blow, a beat held, then rests"""
+    return _env(f, hit - 0.22, hit - 0.1, hit - 0.04, hit)     # shut by the blow, two keys at 30 a second
 
 
 def strike_neck(f: float, hit: float, low: bool = False) -> list[float]:
     """Pitches for Neck1..5 and the head through a snake's strike, landing at `hit` of the clip: draw back into an S,
-    snap it straight in a tenth of the clip, hold, recoil. The head's pitch cancels the neck's, so it stays aimed at
-    the target (a little down for the low strike) instead of nodding into the ground."""
-    coil = _env(f, 0.0, hit - 0.1, hit - 0.08, hit - 0.02)
-    throw = _env(f, hit - 0.08, hit, hit + 0.06, min(1.0, hit + 0.45))
+    snap it straight in under a tenth of the clip, hold, recoil. The head's pitch cancels the neck's, so it stays
+    aimed at the target (a little down for the low strike) instead of nodding into the ground; it tips up a little
+    as the jaw gapes, so the open mouth faces the target."""
+    coil = coil_env(f, hit)
+    throw = throw_env(f, hit)
     k = 1.25 if low else 1.0
     neck = [c * coil + k * th * throw for c, th in zip(COIL, THROW)]
-    aim = 12 * throw if low else 4 * throw                                   # the head's tilt, down at the target
+    aim = (12 if low else 4) * throw - 10 * gape(f, hit)                    # down at the target; up to gape
     return neck + [aim - sum(neck)]
 
 
@@ -309,7 +420,7 @@ def pose(clip: str, t: float, dur: float) -> dict:
         turn = 0.0 if clip == "Idle" else 45.0 * math.sin(w * t)              # the fidget looks about
         for n in neck:
             p[n][1] += turn / 5 + (3 * math.sin(w * t * 2) if clip == "Idle" else 0)
-        p["Bip01 Jaw"][0] = -10 * _env(t / dur, 0.4, 0.5, 0.55, 0.65) if clip == "Fidget" else 0.0
+        p["Bip01 Jaw"][0] = 10 * _env(t / dur, 0.4, 0.5, 0.55, 0.65) if clip == "Fidget" else 0.0
     elif clip == "Walk":
         p["Bip01"][1] = 8 * math.sin(w * t)
         for k, n in enumerate(tail):
@@ -318,7 +429,7 @@ def pose(clip: str, t: float, dur: float) -> dict:
             p[n][1] = -7 * math.sin(w * t + 0.5 * k) / (k + 1)               # the head keeps its aim
     elif clip in ("Attack01", "Attack02"):
         f = t / dur
-        hit = {"Attack01": 0.28, "Attack02": 0.73}[clip]
+        hit = HITS[clip]
         for n, pitch in zip(neck + ["Bip01 Head"], strike_neck(f, hit, low=clip == "Attack02")):
             p[n][0] = pitch
         if clip == "Attack02":                                               # sways, picking its moment
@@ -326,17 +437,19 @@ def pose(clip: str, t: float, dur: float) -> dict:
             for k, n in enumerate(neck):
                 p[n][1] = sway * (1 - k / 5)
             p["Bip01 Head"][1] = -sway                                       # the head stays on its target
-        p["Bip01 Jaw"][0] = -42 * _env(f, hit - 0.06, hit - 0.015, hit + 0.01, hit + 0.1)   # wide, then the bite
-        brace = _env(f, hit - 0.1, hit, hit + 0.05, min(1.0, hit + 0.4))
+        p["Bip01 Jaw"][0] = 52 * gape(f, hit)                               # wide, then the bite
+        coil, brace = coil_env(f, hit), throw_env(f, hit)
         for k, n in enumerate(tail):
-            p[n][1] = (6 + 2 * k) * math.sin(w * t - 0.6 * k) * 0.5 * (1 - brace) + 5 * brace * math.sin(0.9 * k)
+            p[n][1] = (6 + 2 * k) * math.sin(w * t - 0.6 * k) * 0.5 * (1 - max(coil, brace))
+            if k < len(BODY_COIL):
+                p[n][1] += BODY_COIL[k] * coil * (1 - brace)                 # curled while drawn back, then thrown
     elif clip == "SpellCast":
         f = t / dur
         rear = _env(f, 0.0, 0.35, 0.65, 1.0)                                 # rear up high and hiss
         for n in neck:
             p[n][0] = -10 * rear
         p["Bip01 Head"][0] = 40 * rear                                       # still looking at its target
-        p["Bip01 Jaw"][0] = -30 * _env(f, 0.3, 0.45, 0.6, 0.75)
+        p["Bip01 Jaw"][0] = 30 * _env(f, 0.3, 0.45, 0.6, 0.75)
         for k, n in enumerate(tail):
             p[n][1] = (6 + 2 * k) * math.sin(w * t - 0.6 * k) * 0.5
     elif clip == "Hit":
@@ -345,7 +458,7 @@ def pose(clip: str, t: float, dur: float) -> dict:
         for n in neck:
             p[n][0] = -12 * jolt
             p[n][1] = 6 * jolt
-        p["Bip01 Jaw"][0] = -20 * jolt
+        p["Bip01 Jaw"][0] = 20 * jolt
         for k, n in enumerate(tail):
             p[n][1] = 14 * jolt * math.sin(0.8 * k + 1)
     elif clip in ("Death", "GetUp"):
@@ -356,7 +469,7 @@ def pose(clip: str, t: float, dur: float) -> dict:
             p[n][1] = 8 * g * math.sin(k)
         p["Bip01"][2] = 75 * g                                               # onto its side
         drop = 4 * SCALE * g
-        p["Bip01 Jaw"][0] = -25 * g
+        p["Bip01 Jaw"][0] = 25 * g
         for k, n in enumerate(tail):
             p[n][1] = 10 * g * math.sin(0.9 * k)
     return p, drop

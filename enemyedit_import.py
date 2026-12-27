@@ -62,12 +62,14 @@ class Plan:
     animations: list[str] = field(default_factory=list)     # a rigged glTF's animation names
     same: list[str] = field(default_factory=list)           # models on the chosen skeleton: the route holds on these
     texture: str | None = None                   # the file's own base-colour image: "png", "other" (unreadable), None
+    warning: str = ""                            # something to fix that does not stop the build
     new_ref: str = ""                            # set by build
 
     def words(self) -> str:
         t = self.template.rsplit("/", 1)[-1]
         s = ", ".join(f"{g.replace('Bip01 ', '').replace('? ', 'both ')} x{f:g}" for g, f in self.scale)
-        return ROUTE_WORDS[self.route].format(t=t, s=s, n=self.extra)
+        out = ROUTE_WORDS[self.route].format(t=t, s=s, n=self.extra)
+        return out + ("\n\nTo fix first: " + self.warning if self.warning else "")
 
 
 # ---------------------------------------------------------------------------
@@ -122,6 +124,18 @@ def analyse(lib: Library, mesh: Path, up: str = "y", log=lambda s: None) -> Plan
     mesh = Path(mesh)
     if mesh.suffix.lower() not in (".glb", ".gltf"):
         raise ImportError_("Import a .glb or .gltf file. Blender exports both (File > Export > glTF 2.0).")
+    try:
+        m = fit.read_mesh(mesh, up)
+    except ValueError as e:
+        if not is_rigged(mesh):
+            raise ImportError_(str(e)) from None
+        m = None
+    face = fit.facing(m) if m else 1.0
+    if face < fit.INSIDE_OUT:
+        raise ImportError_(f"It is inside out: {1 - face:.0%} of its faces point inward, so the game would draw it "
+                           "dark and hollow. " + fit.INSIDE_OUT_FIX)
+    warn = (f"{1 - face:.0%} of its faces point inward (every shipped model has under 2%); they will look like holes. "
+            + fit.INSIDE_OUT_FIX) if face < fit.MIXED else ""
     if is_rigged(mesh):
         names = animation_names(mesh)
         ts = rig_templates(lib, names)
@@ -129,12 +143,9 @@ def analyse(lib: Library, mesh: Path, up: str = "y", log=lambda s: None) -> Plan
             raise ImportError_("This file has its own skeleton and animations, but no creature's animation names are "
                                "all among them (" + ", ".join(names) + "). Name the animations after a creature's, "
                                "for example Idle, Walk, Attack01, Death and the rest of the Ghoul Male's.")
-        return Plan(mesh, "rigged", ts[0], ts, animations=names, up="z", texture=embedded_texture(mesh)[0])
+        return Plan(mesh, "rigged", ts[0], ts, animations=names, up="z", texture=embedded_texture(mesh)[0],
+                    warning=warn)
     import routecheck as rc
-    try:
-        m = fit.read_mesh(mesh, up)
-    except ValueError as e:
-        raise ImportError_(str(e)) from None
     worn = enemy_models(lib)
     res = rc.check(m["pos"], m["idx"], rc.load_baseline(), log=log,
                    prefer=lambda sk: any(r.lower() in worn for r in sk.refs))
@@ -152,7 +163,7 @@ def analyse(lib: Library, mesh: Path, up: str = "y", log=lambda s: None) -> Plan
     others.sort(key=lambda r: r.lower() not in worn)
     same = [r for r in best["skeleton"].refs if r.lower() in worn] or [best["skeleton"].name]
     return Plan(mesh, route, same[0], same + [r for r in others if r not in same], scale, extra, up,
-                rc.report(res, mesh.name), same=same, texture=embedded_texture(mesh)[0])
+                rc.report(res, mesh.name), same=same, texture=embedded_texture(mesh)[0], warning=warn)
 
 
 def enemy_models(lib: Library) -> set[str]:

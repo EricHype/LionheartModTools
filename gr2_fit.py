@@ -113,7 +113,42 @@ def read_mesh(path: Path, up: str = "y") -> dict:
         raise ValueError("up must be 'y' or 'z'")
     if not have_normals:
         nrm = vertex_normals(pos, idx)
-    return {"pos": pos, "nrm": nrm, "uv": uv, "idx": idx, "png": embedded_png(gltf, bin_data, path)}
+    return {"pos": pos, "nrm": nrm, "uv": uv, "idx": idx, "png": embedded_png(gltf, bin_data, path),
+            "normals": have_normals}
+
+
+INSIDE_OUT, MIXED = 0.5, 0.9    # every shipped body mesh has 98% or more of its triangles facing out (median 99.8%)
+
+
+def facing(m: dict) -> float:
+    """The share of triangles wound counter-clockwise seen from outside, as glTF and the game want: judged against
+    the file's own normals, or, when it has none (they would be worked out from the winding itself), by the sign of
+    the volume it encloses (1.0 or 0.0). A mesh below INSIDE_OUT is inside out and draws dark and hollow in the game;
+    one below MIXED has patches turned in."""
+    pos, idx = m["pos"], m["idx"]
+    if m.get("normals", True):
+        ok = n = 0
+        nrm = m["nrm"]
+        for t in range(0, len(idx) - 2, 3):
+            a, b, c = (pos[i] for i in idx[t:t + 3])
+            u = [b[k] - a[k] for k in range(3)]
+            v = [c[k] - a[k] for k in range(3)]
+            fn = (u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0])
+            d = sum(fn[k] * sum(nrm[i][k] for i in idx[t:t + 3]) for k in range(3))
+            if d:
+                n += 1
+                ok += d > 0
+        return ok / n if n else 1.0
+    c0 = [sum(p[k] for p in pos) / len(pos) for k in range(3)]
+    vol = 0.0
+    for t in range(0, len(idx) - 2, 3):
+        a, b, c = ([p[k] - c0[k] for k in range(3)] for p in (pos[i] for i in idx[t:t + 3]))
+        vol += a[0] * (b[1] * c[2] - b[2] * c[1]) - a[1] * (b[0] * c[2] - b[2] * c[0]) + a[2] * (b[0] * c[1] - b[1] * c[0])
+    return 1.0 if vol >= 0 else 0.0
+
+
+INSIDE_OUT_FIX = ("In Blender, select the mesh, go to Edit Mode, select all, and use Mesh > Normals > Recalculate "
+                  "Outside, then export again.")
 
 
 def embedded_png(gltf: dict, bin_data: bytes, path: Path) -> bytes | None:

@@ -295,6 +295,110 @@ class KitDialogTest(unittest.TestCase):
 
 
 @unittest.skipUnless(DAT.is_file() and HAVE_QT, "needs data.dat.vanilla.bak and PySide6")
+class ArtStepTest(unittest.TestCase):
+    """The wizard's last page runs the art check and says what stands out; these parts need no Blender."""
+
+    REPORT = """# Art check: Test Snake
+
+lineup.png, left to right: Test Snake, Ghoul Male, Wolf Gray.
+
+## Outside the shipped range
+
+- triangles: 2328, above 95% of shipped models (dense)
+- on screen: light-dark spread: 0.09, below 95% of shipped models (murky)
+
+## At the edge
+
+6 measures sit in the outer 15% of shipped models on one side; 20% of shipped models have that many or more (median 3). Any one shipped model can be extreme.
+"""
+
+    def test_summary_and_verdict(self):
+        import artcheck
+        import enemyedit
+        app = QApplication.instance() or QApplication([])
+        with tempfile.TemporaryDirectory() as t:
+            t = Path(t)
+            (t / "report.md").write_text(self.REPORT, encoding="utf-8")
+            s = artcheck.summary(t)
+            self.assertEqual((s["edges"], s["share"], s["median"]), (6, 0.2, 3))
+            self.assertEqual(s["peers"], ["Ghoul Male", "Wolf Gray"])
+            self.assertEqual(len(s["outside"]), 2)
+            mod = new_mod(t / "m")
+            win = enemyedit.EnemyWindow(DAT, mod)
+            dlg = enemyedit.ImportWizard(win, DAT, mod, win.entries)
+            dlg.new_ref = "Characters/Monsters/Imported/Test Snake"
+            dlg._art_done(s)
+            self.assertIn("murky", dlg.art_words.text())
+            self.assertNotIn("out of place", dlg.art_words.text())          # 20% of shipped models have as many
+            s["share"] = 0.04
+            dlg._art_done(s)
+            self.assertIn("It may look out of place", dlg.art_words.text())
+
+            from unittest import mock
+            with mock.patch.object(dlg, "_blender", lambda: None):
+                dlg._art_check()
+            self.assertIn("without Blender", dlg.art_words.text())
+            self.assertIsNone(dlg.worker)                                      # nothing was started
+
+            dlg.pages.setCurrentIndex(2)                                       # no creature can wear it
+            dlg.wearers.clear()
+            dlg._finished(s, lambda r: None)
+            self.assertFalse(dlg.make_button.isEnabled())
+            win.close()
+
+@unittest.skipUnless(DAT.is_file(), "needs data.dat.vanilla.bak")
+class WindingTest(unittest.TestCase):
+    """A model wound inside out draws dark and hollow in the game; every shipped body mesh has 98% or more of its
+    triangles facing out. The first serpents had 0.7% and passed every check until the art check was run."""
+
+    def serpent_wound(self, d: Path, turned: float) -> Path:
+        """the serpent with `turned` of its triangles wound the other way"""
+        from unittest import mock
+        real = serpent.build_mesh
+
+        def flipped(*a, **k):
+            pos, nrm, uv, jo, we, idx = real(*a, **k)
+            n = int(len(idx) // 3 * turned)
+            for t in range(n):
+                idx[3 * t + 1], idx[3 * t + 2] = idx[3 * t + 2], idx[3 * t + 1]
+            return pos, nrm, uv, jo, we, idx
+        with mock.patch.object(serpent, "build_mesh", flipped):
+            return serpent.write(d)[0]
+
+    def test_inside_out_is_refused_and_mixed_is_warned(self):
+        import blender_kit as kit
+        import gr2_fit as fit
+        GM = "Characters/Monsters/Undead/Ghoul Male"
+        with tempfile.TemporaryDirectory() as t:
+            t = Path(t)
+            lib = Library(DAT)
+            good = serpent.write(t / "good")[0]
+            self.assertGreater(fit.facing(fit.read_mesh(good, "z")), 0.98)
+            self.assertEqual(imp.analyse(lib, good).warning, "")
+            self.assertEqual(kit.check(good, GM), [])
+
+            out = self.serpent_wound(t / "out", 1.0)
+            with self.assertRaisesRegex(imp.ImportError_, "inside out.*Recalculate Outside"):
+                imp.analyse(lib, out)
+            self.assertTrue(any(p.startswith("It is inside out") for p in kit.check(out, GM)))
+
+            mixed = self.serpent_wound(t / "mixed", 0.2)
+            plan = imp.analyse(lib, mixed)
+            self.assertIn("faces point inward", plan.warning)
+            self.assertIn("To fix first", plan.words())
+            self.assertTrue(any(p.startswith("Part of it is turned") for p in kit.check(mixed, GM)))
+
+    def test_without_normals_the_volume_decides(self):
+        import gr2_fit as fit
+        # a cube, wound counter-clockwise seen from outside, then reversed
+        pos = [(x, y, z) for x in (0, 1) for y in (0, 1) for z in (0, 1)]
+        quads = [(0, 1, 3, 2), (4, 6, 7, 5), (0, 4, 5, 1), (2, 3, 7, 6), (0, 2, 6, 4), (1, 5, 7, 3)]
+        idx = [i for a, b, c, d in quads for i in (a, b, c, a, c, d)]
+        self.assertEqual(fit.facing({"pos": pos, "idx": idx, "nrm": None, "normals": False}), 1.0)
+        rev = [i for t in range(0, len(idx), 3) for i in (idx[t], idx[t + 2], idx[t + 1])]
+        self.assertEqual(fit.facing({"pos": pos, "idx": rev, "nrm": None, "normals": False}), 0.0)
+
+@unittest.skipUnless(DAT.is_file() and HAVE_QT, "needs data.dat.vanilla.bak and PySide6")
 class StrikeTimingTest(unittest.TestCase):
     """Strike timing on the Model card: only a model with animations of its own, and only the trigger moved."""
 

@@ -200,6 +200,15 @@ def check(path: Path, template: str, dat=None, mod=None) -> list[str]:
             probs.append(f"No animation called {c.name}. Every clip of {template.rsplit('/', 1)[-1]} needs one.")
     if _lying_down(gltf):
         probs.append("It is lying down: export with +Y Up unticked (the game's up is Z).")
+    try:
+        import gr2_fit as fit
+        face = fit.facing(fit.read_mesh(Path(path), "z"))
+    except ValueError:
+        face = 1.0
+    if face < fit.MIXED:
+        what = "It is inside out" if face < fit.INSIDE_OUT else "Part of it is turned inside out"
+        probs.append(f"{what}: {1 - face:.0%} of its faces point inward (every shipped model has under 2%), so the "
+                     "game would draw it dark and hollow. " + fit.INSIDE_OUT_FIX)
     return probs
 
 

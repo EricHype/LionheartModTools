@@ -126,15 +126,23 @@ Blender), as a `.glb` or `.gltf` file:
    and **Size** scales it against that creature (1 is as tall). **Texture** uses the model's own texture when the
    file has one (a PNG; save a JPEG as PNG first), keeps that creature's, or takes a PNG you choose. **Details**
    shows the full shape report.
-3. Press **Build it into my mod**. It takes up to two minutes.
-4. The editor lists the creatures that can wear it: every animation and bone they use is on it. Pick one and press
+3. Press **Build it into my mod**. It takes up to two minutes. A model wound inside out (its faces pointing inward,
+   so the game draws it dark and hollow) is refused first, with how to fix it in Blender; one with some faces turned
+   in is built with a warning. Every shipped body mesh has 98% or more of its triangles facing out; the first
+   serpent had 0.7%.
+4. The page then runs the **art check** (`artcheck.py`, which needs Blender): the new model beside the creature it
+   was built on and the shipped models nearest on the art measures, at game size and up close, with what stands out
+   and a link to the full report and its six questions. **Check its art again** reruns it. See
+   [art-check.md](art-check.md).
+5. The editor lists the creatures that can wear it: every animation and bone they use is on it. Pick one and press
    **Make a new enemy from it**. You get a copy of that creature, with its own stats, wearing the new model.
 
 Proven in game 2026-12-26: the generated grave ghoul, imported this way, went onto the Lava Troll; a new enemy made
 from the Lava Troll wearing it was summoned from the test menu and killed the player with the troll's fire attacks
 (12, 6, 7, 9), drawn as the ghoul inside the troll's smoke. The serpent animated in a Blender kit, imported with its
 own scale texture chosen under **Texture**, was summoned the same way and killed the player (6, 5, 6); it showed in
-the serpent's olive rather than the Ghoul's dark banded skin it wore without one.
+the serpent's olive rather than the Ghoul's dark banded skin it wore without one. That serpent passed in game and
+did not fit in (see [art-check.md](art-check.md), "Second use"); the art check now runs on this page.
 
 The model is saved under `Characters/Monsters/Imported/<name>`. A model with new bones or a stretched skeleton also
 leaves a `<name> Rig` beside it, which the model list hides. The command-line tools behind it are in
