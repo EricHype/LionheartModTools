@@ -87,14 +87,17 @@ def _catmull(p0, p1, p2, p3, t):
                         + (-p0[k] + 3 * p1[k] - 3 * p2[k] + p3[k]) * t ** 3) for k in range(3))
 
 
-def centre_line(per=6):
-    """dense points along the line with (segment index, fraction) for skinning"""
+def centre_line(tail_per=2, per=3):
+    """points along the line with (segment index, fraction) for skinning: `tail_per` rings a tail bone, `per` the rest,
+    so the shipped creatures' few hundred triangles are not overshot"""
     pts = [POS[n] for n in LINE]
     out = []
+    root = LINE.index("Bip01")
     for j in range(len(pts) - 1):
         p0, p3 = pts[max(0, j - 1)], pts[min(len(pts) - 1, j + 2)]
-        for i in range(per):
-            f = i / per
+        n = tail_per if j < root else per
+        for i in range(n):
+            f = i / n
             out.append((_catmull(p0, pts[j], pts[j + 1], p3, f), j, f))
     out.append((pts[-1], len(pts) - 2, 1.0))
     return out
@@ -109,13 +112,19 @@ def _cross(a, b):
     return (a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0])
 
 
-def build_mesh(sides=12):
+BODY_V = 0.75          # the body's share of the texture, tail tip at 0; the head is painted in HEAD_V to 1
+HEAD_V = 0.79
+
+
+def build_mesh(sides=8):
     line = centre_line()
     L = [0.0]
     for (a, _, _), (b, _, _) in zip(line, line[1:]):
         L.append(L[-1] + math.dist(a, b))
     total = L[-1]
     head_from = line.index(next(x for x in line if x[1] == LINE.index("Bip01 Head")))
+    s_head = L[head_from]
+    ring = sides + 1                                         # a repeated first column closes the texture's seam
     pos, nrm, uv, joints, weights, idx = [], [], [], [], [], []
     for r_i, ((c, j, f), s) in enumerate(zip(line, L)):
         nxt = line[min(r_i + 1, len(line) - 1)][0]
@@ -136,13 +145,14 @@ def build_mesh(sides=12):
         elif f > 0.7 and next_own != own:
             b = 0.5 * (f - 0.7) / 0.3
             w = {own: 1 - b, next_own: b}
-        for k in range(sides):
+        v = BODY_V * s / s_head if not in_head else HEAD_V + (1 - HEAD_V) * (s - s_head) / (total - s_head)
+        for k in range(ring):
             a = 2 * math.pi * k / sides                              # 0 on the back, pi under the belly
             sx, sz = (1.35, 0.75) if in_head else (1.15, 0.9)      # a flattened head; the body a little wide
             d = tuple(side[m] * math.sin(a) * sx + up[m] * math.cos(a) * sz for m in range(3))
             pos.append(tuple(c[m] + d[m] * r for m in range(3)))
             nrm.append(_norm(d))
-            uv.append((k / sides, u_s * 6.0))
+            uv.append((k / sides, v))
             ww = dict(w)
             if in_head and math.cos(a) < 0.2:                       # the lower head is the jaw
                 jw = min(1.0, (0.2 - math.cos(a)) / 0.6)
@@ -155,39 +165,86 @@ def build_mesh(sides=12):
     rings = len(line)
     for r_i in range(rings - 1):
         for k in range(sides):
-            a0, a1 = r_i * sides + k, r_i * sides + (k + 1) % sides
-            b0, b1 = a0 + sides, a1 + sides
-            idx += [a0, b0, b1, a0, b1, a1]
+            a0, a1 = r_i * ring + k, r_i * ring + k + 1
+            b0, b1 = a0 + ring, a1 + ring
+            idx += [a0, b1, b0, a0, a1, b1]                   # counter-clockwise seen from outside, as glTF wants
     # caps: the tail tip and the snout close to a point
-    for end, ring in ((line[0][0], 0), (line[-1][0], rings - 1)):
+    for end, r_i in ((line[0][0], 0), (line[-1][0], rings - 1)):
         c = len(pos)
         pos.append(end)
-        nrm.append(_norm(tuple(end[m] - line[1 if ring == 0 else -2][0][m] for m in range(3))))
-        uv.append((0.5, 0.0 if ring == 0 else 6.0))
-        joints.append(list(joints[ring * sides]))
-        weights.append(list(weights[ring * sides]))
+        nrm.append(_norm(tuple(end[m] - line[1 if r_i == 0 else -2][0][m] for m in range(3))))
+        uv.append((0.5, 0.0 if r_i == 0 else 1.0))
+        joints.append(list(joints[r_i * ring]))
+        weights.append(list(weights[r_i * ring]))
         for k in range(sides):
-            a0, a1 = ring * sides + k, ring * sides + (k + 1) % sides
-            idx += [a0, a1, c] if ring == 0 else [a1, a0, c]
+            a0, a1 = r_i * ring + k, r_i * ring + k + 1
+            idx += [a1, a0, c] if r_i == 0 else [a0, a1, c]
     return pos, nrm, uv, joints, weights, idx
 
 
+def _hash(x: int, y: int) -> float:
+    h = (x * 374761393 + y * 668265263) & 0xFFFFFFFF
+    h = ((h ^ (h >> 13)) * 1274126177) & 0xFFFFFFFF
+    return (h & 0xFFFF) / 0xFFFF
+
+
+def _mix(a, b, t):
+    return tuple(a[k] + (b[k] - a[k]) * t for k in range(3))
+
+
+BASE = (96, 84, 62)         # a dull olive-brown, graded to sit by the Ghoul Male (texture lightness about 0.26)
+SADDLE = (50, 40, 32)       # dark brown saddles, big enough to read at game size
+RIM = (126, 110, 80)        # a paler rim round each saddle: the light-dark mass the art check asks for
+BELLY = (150, 138, 108)
+EYE = (214, 168, 44)        # amber; painted, as the shipped creatures' eyes are
+
+
 def texture(size=256) -> bytes:
-    """scales: a dark olive back with a darker diamond chain, a pale belly; u runs round the body (0 the back, 0.5 the
-    belly), v along it"""
+    """u runs round the body (0 the back, 0.5 the belly), v along it: the body from the tail tip (0) to BODY_V, the
+    head from HEAD_V to the snout (1). Big dark saddles with pale rims down the back, spots on the flanks, a cream
+    belly, and on the head a dark cap, a dark stripe back from each amber eye, and a cream chin."""
     rgb = bytearray()
     for y in range(size):
-        v = y / size
+        v = (y + 0.5) / size
         for x in range(size):
-            u = x / size
-            belly = max(0.0, 1.0 - abs(u - 0.5) / 0.17)
-            dx, dy = (u * 4) % 1.0 - 0.5, (v * 2) % 1.0 - 0.5
-            diamond = 1.0 if abs(dx) + abs(dy) < 0.32 and belly == 0 else 0.0
-            scale = 0.85 + 0.15 * math.cos(2 * math.pi * u * 24) * math.cos(2 * math.pi * v * 24)
-            base = (78, 92, 40)
-            col = tuple(int(c * (1 - 0.45 * diamond)) for c in base)
-            col = tuple(int(col[k] * (1 - belly) + (196, 180, 120)[k] * belly) for k in range(3))
-            rgb += bytes(max(0, min(255, int(c * scale))) for c in col)
+            u = (x + 0.5) / size
+            back = math.cos(2 * math.pi * u)                  # 1 on the back, -1 under the belly
+            col = BASE
+            if v < HEAD_V:
+                t = min(v / BODY_V, 1.0)                     # tail tip 0 .. head 1
+                ph = (t * 11.0) % 1.0 - 0.5                  # eleven saddles
+                half = 0.14 + 0.09 * max(back, 0.0)          # wider on the spine: an hourglass
+                d = abs(ph)
+                if back > -0.35:
+                    if d < half:
+                        col = SADDLE
+                    elif d < half + 0.05:
+                        col = RIM
+                    elif -0.35 < back < 0.15 and abs(((t * 11.0 + 0.5) % 1.0) - 0.5) < 0.12:
+                        col = _mix(SADDLE, BASE, 0.35)       # a flank spot between saddles
+                if back < -0.45:
+                    col = BELLY if int(t * 66) % 2 else _mix(BELLY, BASE, 0.25)   # belly plates
+                elif back < -0.3:
+                    col = _mix(col, BELLY, (-0.3 - back) / 0.15)
+                if t > 0.93:                                  # the neck runs into the head's cap
+                    col = _mix(col, SADDLE, (t - 0.93) / 0.07 * max(back, 0.0))
+            else:
+                h = (v - HEAD_V) / (1 - HEAD_V)               # the back of the head 0 .. the snout 1
+                side = abs(math.sin(2 * math.pi * u))
+                col = SADDLE if back > 0.55 else BASE
+                if 0.15 < back <= 0.55 and h < 0.62:
+                    col = _mix(SADDLE, BASE, 0.25)            # the stripe back from the eye
+                if back < 0.0:
+                    col = BELLY                               # chin and lips
+                eu = min(abs(u - 0.16), abs(u - 0.84)) / 0.06
+                ev = (h - 0.62) / 0.13
+                r = eu * eu + ev * ev
+                if r < 1.0:
+                    col = (30, 20, 10) if eu < 0.22 and side > 0 else EYE      # a slit pupil
+                elif r < 1.5:
+                    col = (22, 16, 10)                        # a dark ring makes the eye read
+            k = 0.94 + 0.12 * _hash(x, y)                     # a painted grain, not a flat fill
+            rgb += bytes(max(0, min(255, int(c * k))) for c in col)
     return bytes(rgb)
 
 
@@ -221,6 +278,22 @@ def _env(t, a, b, c, d):
     return 1.0 - sm((t - c) / ((d - c) or 1e-9))
 
 
+COIL = [-30, -22, 34, 28, -10]     # neck pitches drawn back into an S, the head held level
+THROW = [24, 20, 10, -12, -18]     # the S straightened and thrown forward
+
+
+def strike_neck(f: float, hit: float, low: bool = False) -> list[float]:
+    """Pitches for Neck1..5 and the head through a snake's strike, landing at `hit` of the clip: draw back into an S,
+    snap it straight in a tenth of the clip, hold, recoil. The head's pitch cancels the neck's, so it stays aimed at
+    the target (a little down for the low strike) instead of nodding into the ground."""
+    coil = _env(f, 0.0, hit - 0.1, hit - 0.08, hit - 0.02)
+    throw = _env(f, hit - 0.08, hit, hit + 0.06, min(1.0, hit + 0.45))
+    k = 1.25 if low else 1.0
+    neck = [c * coil + k * th * throw for c, th in zip(COIL, THROW)]
+    aim = 12 * throw if low else 4 * throw                                   # the head's tilt, down at the target
+    return neck + [aim - sum(neck)]
+
+
 def pose(clip: str, t: float, dur: float) -> dict:
     """bone -> (pitch about x, yaw about z, roll about y) in degrees at time t, plus 'drop' for the root's height"""
     p = {n: [0.0, 0.0, 0.0] for n in NAMES}
@@ -243,20 +316,27 @@ def pose(clip: str, t: float, dur: float) -> dict:
             p[n][1] = 16 * math.sin(w * t - 0.75 * (k + 1))
         for k, n in enumerate(neck):
             p[n][1] = -7 * math.sin(w * t + 0.5 * k) / (k + 1)               # the head keeps its aim
-    elif clip in ("Attack01", "Attack02", "SpellCast"):
+    elif clip in ("Attack01", "Attack02"):
         f = t / dur
-        hit = {"Attack01": 0.28, "Attack02": 0.73, "SpellCast": 0.5}[clip]
-        coil = _env(f, 0.0, hit - 0.12, hit - 0.1, hit + 0.02)              # rear back, then snap through
-        strike = _env(f, hit - 0.1, hit, hit + 0.06, min(1.0, hit + 0.35))
-        for k, n in enumerate(neck):
-            if clip == "Attack02":                                           # a sideways whip
-                p[n][1] = 14 * coil - 22 * strike
-                p[n][0] = 6 * strike
-            elif clip == "SpellCast":                                        # rear up high and hiss
-                p[n][0] = -16 * (coil + strike) / 1.4
-            else:                                                            # a lunge forward and down
-                p[n][0] = -14 * coil + 18 * strike
-        p["Bip01 Jaw"][0] = -38 * strike
+        hit = {"Attack01": 0.28, "Attack02": 0.73}[clip]
+        for n, pitch in zip(neck + ["Bip01 Head"], strike_neck(f, hit, low=clip == "Attack02")):
+            p[n][0] = pitch
+        if clip == "Attack02":                                               # sways, picking its moment
+            sway = 12 * math.sin(2 * math.pi * f / (hit - 0.1) * 1.5) * (1 - _env(f, 0.0, 0.05, hit - 0.2, hit - 0.08))
+            for k, n in enumerate(neck):
+                p[n][1] = sway * (1 - k / 5)
+            p["Bip01 Head"][1] = -sway                                       # the head stays on its target
+        p["Bip01 Jaw"][0] = -42 * _env(f, hit - 0.06, hit - 0.015, hit + 0.01, hit + 0.1)   # wide, then the bite
+        brace = _env(f, hit - 0.1, hit, hit + 0.05, min(1.0, hit + 0.4))
+        for k, n in enumerate(tail):
+            p[n][1] = (6 + 2 * k) * math.sin(w * t - 0.6 * k) * 0.5 * (1 - brace) + 5 * brace * math.sin(0.9 * k)
+    elif clip == "SpellCast":
+        f = t / dur
+        rear = _env(f, 0.0, 0.35, 0.65, 1.0)                                 # rear up high and hiss
+        for n in neck:
+            p[n][0] = -10 * rear
+        p["Bip01 Head"][0] = 40 * rear                                       # still looking at its target
+        p["Bip01 Jaw"][0] = -30 * _env(f, 0.3, 0.45, 0.6, 0.75)
         for k, n in enumerate(tail):
             p[n][1] = (6 + 2 * k) * math.sin(w * t - 0.6 * k) * 0.5
     elif clip == "Hit":
