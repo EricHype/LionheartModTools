@@ -129,7 +129,9 @@ Blender), as a `.glb` or `.gltf` file:
 
 Proven in game 2026-12-26: the generated grave ghoul, imported this way, went onto the Lava Troll; a new enemy made
 from the Lava Troll wearing it was summoned from the test menu and killed the player with the troll's fire attacks
-(12, 6, 7, 9), drawn as the ghoul inside the troll's smoke.
+(12, 6, 7, 9), drawn as the ghoul inside the troll's smoke. The serpent animated in a Blender kit, imported with its
+own scale texture chosen under **Texture**, was summoned the same way and killed the player (6, 5, 6); it showed in
+the serpent's olive rather than the Ghoul's dark banded skin it wore without one.
 
 The model is saved under `Characters/Monsters/Imported/<name>`. A model with new bones or a stretched skeleton also
 leaves a `<name> Rig` beside it, which the model list hides. The command-line tools behind it are in
