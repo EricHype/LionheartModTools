@@ -78,6 +78,8 @@ same names. That creature decides when each strike lands, as a share of the anim
 4. Export: File > Export > glTF 2.0, **+Y Up unticked**, animation mode **Actions**.
 5. Import that file as in step 2. It's checked first, and you're told if an animation is missing, the root isn't
    `Bip01`, a bone the creatures need to launch from is missing, or it was exported lying down.
+6. If a blow lands on a different frame from the STRIKE marker, press **Strike timing...** on the Model card after
+   importing, and move the strike to your frame.
 
 ## 4. Make it an enemy
 
@@ -138,7 +140,7 @@ carries its generator's licence: FLUX.1-schnell (Apache 2.0) and TRELLIS (MIT), 
 | The summon shows nothing | Test menus made before 2026-12-26 could place a summon up to 300 units away, out of sight. Remove the summon with **Test menu...** and add it again. |
 | It looks much darker than in Blender | The game lights models less than Blender's preview. Brighten the texture. |
 | A long creature's tail seems to stand up | The game's camera looks down at an angle, so a tail lying on the ground and pointing away rises up the screen. Its shadow beside it on the ground tells you. |
-| The hit lands before or after the blow | When a strike lands comes from the creature it's built on, as a share of the animation. Put the blow on the kit's STRIKE marker, and move the marker if you change the length. |
+| The hit lands before or after the blow | When a strike lands comes from the creature it's built on, as a share of the animation. Move it with **Strike timing...** on the Model card, or put the blow on the kit's STRIKE marker. |
 | It wears another creature's head, gloves or boots | A fitted model keeps the other parts of the creature it's built on. Build it on a creature with one mesh. |
 | An existing save doesn't show your changes | A save keeps its own copy of creatures already spawned. New spawns and summons use your changes. |
 

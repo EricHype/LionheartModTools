@@ -160,6 +160,99 @@ def model_info(lib: Library, ref: str) -> ModelInfo:
     return info
 
 
+# ---------------------------------------------------------------------------
+# when a model's strikes land
+# ---------------------------------------------------------------------------
+
+TRIGGER = "Triggers=CGrannyAnimationTrigger"
+_PERCENT = re.compile(r"Trigger Time Percentage=([-\d.]+)")
+
+
+@dataclass
+class ClipTrigger:
+    """One trigger in a clip's sidecar (its .ANIMATION.TXT): it fires at `percent` of the clip."""
+    clip: str                      # clip path, no extension
+    index: int                     # its place among the clip's triggers
+    label: str                     # STRIKE, LAUNCH, sound, ...
+    percent: float
+    interrupt: float | None = None  # the clip's Can Interrupt After, a percentage
+
+    @property
+    def clip_name(self) -> str:
+        return self.clip.rsplit("/", 1)[-1]
+
+
+def trigger_label(block: str) -> str:
+    m = re.search(r"Method to execute=([^\r\n]+)", block)
+    if m:
+        method = m.group(1).strip()
+        return {"Strike Current Target": "STRIKE", "Launch At Current Target": "LAUNCH"}.get(method, method)
+    if "CPlaySoundAction" in block:
+        return "sound"
+    m = re.search(r"Action=(C\w+)", block)
+    return m.group(1) if m else "trigger"
+
+
+def clip_triggers(lib: Library, info: ModelInfo) -> list[ClipTrigger]:
+    """Every trigger in the model's clips' sidecars, in clip order."""
+    out = []
+    for clip in info.clips:
+        side = "Resources/" + clip + ".ANIMATION.TXT"
+        if not lib.exists(side):
+            continue
+        text = lib.read(side).decode("latin-1")
+        m = re.search(r"Can Interrupt After=([-\d.]+)", text)
+        interrupt = float(m.group(1)) if m else None
+        for i, block in enumerate(text.split(TRIGGER)[1:]):
+            p = _PERCENT.search(block)
+            if p:
+                out.append(ClipTrigger(clip, i, trigger_label(block), float(p.group(1)), interrupt))
+    return out
+
+
+def clip_seconds(lib: Library, clip: str) -> float | None:
+    """A clip's length in seconds, from its .ANIMATION.GR2; None when it cannot be read."""
+    import gr2_format as gf
+    from gr2_to_gltf import field as gfield
+    try:
+        g = gf.GrannyFile.load_from_bytes(lib.read("Resources/" + clip + ".ANIMATION.GR2"))
+        return float(gfield(gfield(g.root_elements, "Animations").value[0], "Duration").value)
+    except Exception:
+        return None
+
+
+def owns_clips(lib: Library, info: ModelInfo) -> bool:
+    """True when every clip's sidecar is the mod's own, not a copy of a shipped file: a model built with its own
+    animations (a rigged import, a new skeleton). A fitted model moves with its template's clips; changing those
+    would change every creature that wears the template."""
+    sides = ["Resources/" + c + ".ANIMATION.TXT" for c in info.clips]
+    return bool(sides) and all(lib.where(s) == "mod" and not lib.in_vanilla(s) for s in sides)
+
+
+def set_trigger_time(lib: Library, mod: Path, clip: str, index: int, percent: float) -> Path:
+    """Move one trigger of a clip the mod owns to `percent` of the clip. Writes the sidecar into the mod, bytes and
+    line endings kept. Returns the file written."""
+    if not 0 < percent < 100:
+        raise ItemError(f"A trigger fires between 0% and 100% of the clip, not at {percent:g}%.")
+    side = "Resources/" + clip + ".ANIMATION.TXT"
+    if lib.where(side) != "mod" or lib.in_vanilla(side):
+        raise ItemError(f"{clip.rsplit('/', 1)[-1]} is a shipped animation; its timing is not this model's to change.")
+    text = lib.read(side).decode("latin-1")
+    parts = text.split(TRIGGER)
+    if not 0 <= index < len(parts) - 1:
+        raise ItemError(f"{clip.rsplit('/', 1)[-1]} has no trigger {index + 1}.")
+    block = parts[index + 1]
+    m = _PERCENT.search(block)
+    if not m:
+        raise ItemError(f"Trigger {index + 1} of {clip.rsplit('/', 1)[-1]} has no time.")
+    value = f"{percent:g}" if percent != int(percent) else str(int(percent))
+    parts[index + 1] = block[:m.start(1)] + value + block[m.end(1):]
+    out = Path(mod) / "files" / lib.canonical(side)
+    out.write_bytes(TRIGGER.join(parts).encode("latin-1"))
+    register_in_mod_json(Path(mod), lib.canonical(side))
+    return out
+
+
 def creature_models(lib: Library) -> list[str]:
     """Every character model a creature could wear: the .mdl16 files under
     Cache/Models/Characters that name a mesh. A `<name> Rig` beside a `<name>` is left out: it is

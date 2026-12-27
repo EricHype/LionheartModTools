@@ -293,5 +293,54 @@ class KitDialogTest(unittest.TestCase):
             self.assertTrue(dlg.open_button.isVisibleTo(dlg))
             self.assertEqual(settings.value("blender"), str(blender))
 
+
+@unittest.skipUnless(DAT.is_file() and HAVE_QT, "needs data.dat.vanilla.bak and PySide6")
+class StrikeTimingTest(unittest.TestCase):
+    """Strike timing on the Model card: only a model with animations of its own, and only the trigger moved."""
+
+    def test_move_a_strike(self):
+        import enemyedit
+        app = QApplication.instance() or QApplication([])
+        GM = "Characters/Monsters/Undead/Ghoul Male"
+        with tempfile.TemporaryDirectory() as t:
+            t = Path(t)
+            mod = new_mod(t)
+            serpent_gltf, _ = serpent.write(t / "serpent")
+            plan = imp.analyse(Library(DAT, mod), serpent_gltf)
+            imp.build(plan, "Timed Serpent", mod, DAT, template=GM)
+            lib = Library(DAT, mod)
+            info = core.model_info(lib, plan.new_ref)
+            self.assertTrue(core.owns_clips(lib, info))
+            self.assertFalse(core.owns_clips(lib, core.model_info(lib, GM)))    # the shipped Ghoul's own clips
+            strike = next(x for x in core.clip_triggers(lib, info) if x.clip_name == "Attack01" and x.label == "STRIKE")
+            self.assertEqual((strike.percent, strike.interrupt), (28.0, 60.0))
+            side = "Resources/" + strike.clip + ".ANIMATION.TXT"
+            before = lib.read(side)
+
+            dlg = enemyedit.StrikeDialog(None, lib, mod, info)
+            row = next(r for r in dlg.rows if r[0].clip_name == "Attack01" and r[0].label == "STRIKE")
+            self.assertEqual(row[2].text(), "frame 8 of 30")             # its own 1.0 s Attack01
+            row[1].setValue(45)
+            self.assertEqual(row[2].text(), "frame 14 of 30")
+            self.assertEqual(row[3].text(), "")
+            row[1].setValue(70)
+            self.assertIn("after 60%", row[3].text())
+            row[1].setValue(45)
+            dlg.save()
+            self.assertEqual(len(dlg.written), 1)                                # only the clip that changed
+
+            after = Library(DAT, mod).read(side)
+            self.assertEqual(after, before.replace(b"Trigger Time Percentage=28", b"Trigger Time Percentage=45"))
+            self.assertEqual(after.count(b"\r\n"), before.count(b"\r\n"))
+            moved = next(x for x in core.clip_triggers(Library(DAT, mod), info)
+                         if x.clip_name == "Attack01" and x.label == "STRIKE")
+            self.assertEqual(moved.percent, 45.0)
+
+            with self.assertRaisesRegex(core.ItemError, "between 0% and 100%"):
+                core.set_trigger_time(lib, mod, strike.clip, strike.index, 100)
+            gm = core.model_info(lib, GM)
+            with self.assertRaisesRegex(core.ItemError, "shipped animation"):
+                core.set_trigger_time(lib, mod, gm.clips[0], 0, 40)
+
 if __name__ == "__main__":
     unittest.main()

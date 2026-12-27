@@ -482,6 +482,75 @@ class ImportWizard(QDialog):
         super().reject()
 
 
+class StrikeDialog(QDialog):
+    """When each of a model's strikes, launches and sounds fires, as a share of its animation. Only for a model with
+    animations of its own (built in a Blender kit, or with a new skeleton): writes their sidecars into the mod."""
+
+    FPS = 30                                     # the Blender kit's frame rate, so frames match the artist's
+
+    def __init__(self, parent, lib, mod: Path, info: core.ModelInfo, play=None):
+        super().__init__(parent)
+        self.lib, self.mod, self.info = lib, Path(mod), info
+        self.setWindowTitle("Strike timing")
+        v = QVBoxLayout(self)
+        v.addWidget(note(f"When each blow of {info.ref.rsplit('/', 1)[-1]} lands, as a share of its animation. Put "
+                         "it on the frame where the blow hits in your animation. Frames are counted at "
+                         f"{self.FPS} a second, as in the Blender kit."))
+        grid = QGridLayout()
+        for col, head in enumerate(("Animation", "What", "At", "", "")):
+            grid.addWidget(QLabel(f"<b>{head}</b>"), 0, col)
+        self.rows = []
+        trig = [t for t in core.clip_triggers(lib, info)]
+        trig.sort(key=lambda t: (info.clips.index(t.clip), t.label == "sound", t.percent))
+        secs = {c: core.clip_seconds(lib, c) for c in info.clips}
+        for r, t in enumerate(trig, 1):
+            name = QLabel(f"<a href='{t.clip_name}'>{t.clip_name}</a>")
+            if play:
+                name.linkActivated.connect(play)
+            spin = QDoubleSpinBox()
+            spin.setRange(1, 99)
+            spin.setDecimals(0)
+            spin.setSuffix(" %")
+            spin.setValue(t.percent)
+            frame, warn = QLabel(), QLabel()
+            warn.setStyleSheet("color: #a05a00")
+            row = (t, spin, frame, warn, secs.get(t.clip))
+            spin.valueChanged.connect(lambda _=0, row=row: self._show(row))
+            for col, w in enumerate((name, QLabel(t.label), spin, frame, warn)):
+                grid.addWidget(w, r, col)
+            self.rows.append(row)
+            self._show(row)
+        v.addLayout(grid)
+        v.addWidget(note("The animations play at the speed their files set, so a share of the animation is the "
+                         "same moment however long you made it."))
+        bb = QDialogButtonBox(QDialogButtonBox.Save | QDialogButtonBox.Cancel)
+        bb.accepted.connect(self.save)
+        bb.rejected.connect(self.reject)
+        v.addWidget(bb)
+        self.written = []
+
+    def _show(self, row):
+        t, spin, frame, warn, secs = row
+        if secs:
+            n = round(secs * self.FPS)
+            frame.setText(f"frame {round(spin.value() / 100 * n)} of {n}")
+        late = t.label == "STRIKE" and t.interrupt is not None and spin.value() > t.interrupt
+        warn.setText(f"after {t.interrupt:g}%, where the attack can be cut off" if late else "")
+        warn.setToolTip("Past its Can Interrupt After point, something may cut the attack off before the blow "
+                        "lands. Twelve shipped attacks strike this late, the Ghoul Male's Attack02 among them."
+                        if late else "")
+
+    def save(self):
+        try:
+            for t, spin, *_ in self.rows:
+                if spin.value() != round(t.percent):          # an untouched fractional time stays as it is
+                    self.written.append(core.set_trigger_time(self.lib, self.mod, t.clip, t.index, spin.value()))
+        except icore.ItemError as e:
+            QMessageBox.warning(self, APP, str(e))
+            return
+        self.accept()
+
+
 class KitDialog(QDialog):
     """Make a Blender kit for a model: blender_kit.make in a Worker, then offer to open it in Blender."""
 
@@ -1388,6 +1457,14 @@ class EnemyWindow(QMainWindow):
                          "timed, with a marker where each strike lands.")
         blend.clicked.connect(self.blender_kit)
         lay.addWidget(blend)
+        strike = QPushButton("Strike timing...")
+        own = core.owns_clips(self.lib, info)
+        strike.setEnabled(own)
+        strike.setToolTip("When each blow of this model's own animations lands." if own else
+                          "This model moves with another's animations, so their timing already suits it. Only a "
+                          "model with animations of its own (made in a Blender kit) has timing to set.")
+        strike.clicked.connect(lambda: self.strike_timing(info))
+        lay.addWidget(strike)
         return box
 
     # -- actions ------------------------------------------------------------------------
@@ -1527,6 +1604,13 @@ class EnemyWindow(QMainWindow):
         else:
             self.statusBar().showMessage("Not installed.", 15000)
             QMessageBox.warning(self, APP, "Your mod was not installed:\n\n" + tail)
+
+    def strike_timing(self, info):
+        dlg = StrikeDialog(self, self.lib, self.mod, info, self.preview.play)
+        if dlg.exec() == QDialog.Accepted and dlg.written:
+            n = len(dlg.written)
+            self.statusBar().showMessage(f"Timing saved into your mod ({n} animation file{'s' * (n != 1)}). "
+                                         "Install your mod to try it.", 15000)
 
     def blender_kit(self):
         c = self.creature

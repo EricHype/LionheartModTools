@@ -155,6 +155,25 @@ checks the file first and says what's wrong if it can't be used: a missing anima
 a bone the creatures need to launch from, or a model exported lying down. The command-line version is
 `blender_kit.py` (`docs/adding-a-new-character.md`, Recipe F).
 
+## Strike timing
+
+**Strike timing...** on the Model card sets when each of a model's strikes, launches and sounds fires, as a share of
+its animation, so the hit lands on the frame where your blow lands. The frame beside each is counted at 30 frames a
+second, as in the Blender kit. Save writes the animations' timing files into your mod.
+
+It is only for a model with animations of its own: one made in a Blender kit and imported, or one with a new
+skeleton. A model fitted onto a shipped creature moves with that creature's animations, whose timing already suits
+the motion; the button is greyed out for it, because changing those files would change every creature that wears
+them.
+
+A strike placed after the animation's **Can Interrupt After** point is flagged: past it, something may cut the attack
+off before the blow lands. Twelve shipped attacks strike that late (the Ghoul Male's Attack02 at 73% against 60%), so
+it is allowed. Shipped strikes all fall between 20% and 89%.
+
+Proven in game 2026-12-26: the kit serpent with its strikes moved (Attack01 from 28% to 55%, Attack02 from 73% to
+45%) was summoned and killed the player in three hits (5, 6, 4), so the game reads the rewritten files. The bot's
+frames are too far apart to time the blow itself.
+
 ## Where it appears
 
 Beside the preview, **Where it appears** lists:

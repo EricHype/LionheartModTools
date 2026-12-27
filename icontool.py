@@ -88,6 +88,9 @@ class Library:
     def exists(self, rel: str) -> bool:
         return rel.lower() in self._mod or rel.lower() in self._vanilla
 
+    def in_vanilla(self, rel: str) -> bool:
+        return rel.lower() in self._vanilla
+
     def where(self, rel: str) -> str:
         if rel.lower() in self._mod:
             return "mod"

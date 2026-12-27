@@ -56,14 +56,8 @@ LOOPING = ("idle", "walk", "run")
 
 
 def trigger_label(block: str) -> str:
-    m = re.search(r"Method to execute=([^\r\n]+)", block)
-    if m:
-        method = m.group(1).strip()
-        return {"Strike Current Target": "STRIKE", "Launch At Current Target": "LAUNCH"}.get(method, method)
-    if "CPlaySoundAction" in block:
-        return "sound"
-    m = re.search(r"Action=(C\w+)", block)
-    return m.group(1) if m else "trigger"
+    import enemyedit_core as core
+    return core.trigger_label(block)
 
 
 def clip_sheet(template: str, dat=None, mod=None) -> list[Clip]:
