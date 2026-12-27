@@ -1,5 +1,8 @@
 # Adding a new character to the game
 
+Making a whole new enemy? Start with [new-enemy-walkthrough.md](new-enemy-walkthrough.md), which takes one from a
+picture to a fight in the game and points back here for the detail.
+
 "A new character" is really two independent things that combine: a **game-logic
 identity** (name, stats, AI behavior, dialogue, quest hooks) and a **visual appearance**
 (mesh, texture, animations). Each half already has its own deep-dive reference — this

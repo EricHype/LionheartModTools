@@ -1,5 +1,8 @@
 # The enemy editor
 
+Making a whole new enemy? Start with [new-enemy-walkthrough.md](new-enemy-walkthrough.md), which takes one from a
+picture to a fight in the game and points back here for the detail.
+
 `enemyedit.py` lets you change Lionheart's creatures without opening the game's files. You
 can change their stats, give them another creature's look, watch every animation their
 model has, and make new creatures. Everything you save goes into your own mod.

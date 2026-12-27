@@ -385,7 +385,9 @@ animation the creature uses. **Make a new enemy from this** copies a creature wi
 stats. Saves go into your mod, as with the item editor. The preview is three.js r160
 (MIT, vendored in `viewer/vendor/three`) in a Qt web view. See
 [`docs/enemy-editor.md`](docs/enemy-editor.md), and
-[`docs/enemy-editor-e0.md`](docs/enemy-editor-e0.md) for the findings it rests on.
+[`docs/enemy-editor-e0.md`](docs/enemy-editor-e0.md) for the findings it rests on. To make a whole new enemy, from a
+picture or your own model to a fight in the game, follow
+[`docs/new-enemy-walkthrough.md`](docs/new-enemy-walkthrough.md).
 
 ## The item editor
 
