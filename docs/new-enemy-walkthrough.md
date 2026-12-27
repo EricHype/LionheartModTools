@@ -102,8 +102,10 @@ behaviour. Change what you want on the cards: name, level, stats, resistances, d
 behaviour. **Import...** on the Sounds card brings in a sound of your own, as an Ogg Vorbis file. Press **Save into
 my mod**. [enemy-editor.md](enemy-editor.md) covers each card.
 
-Sounds come from two places. The Sounds card holds the ones in the creature's file: when hurt, and while active.
-Its model plays the rest from its animations (a bite, a fidget growl, a death cry), and those can't be changed yet.
+Sounds come from two places. The Sounds card's first rows are the ones in the creature's file: when hurt, and
+while active. **From its model** lists the rest, which its model plays from its animations (a bite, a fidget growl,
+a death cry). Press **Give it its own animations...** first, so changing them doesn't change every creature on the
+same model, then change or import each one.
 
 What it can't get: a new kind of behaviour. It uses the game's own attack and AI setups, so there is no fleeing or
 calling for help.

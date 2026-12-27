@@ -92,9 +92,18 @@ After that it's instant.
   rate other than 44,100 or 22,050 Hz, or a sound over 4 seconds, is warned about: most
   creature sounds last about a second. Proven in game 2026-12-27: a wolf whose hurt sound
   was imported clucked like a chicken each time it was hit.
-  This card lists only the sounds in the creature's own file. Its model plays others from
-  its animations, which this card can't change yet: the wolf model's bite, fidget growls,
-  howl and death sounds are all the model's.
+  **From its model** lists the sounds its model plays: each animation's (a bite, a fidget
+  growl, a howl, with when in the animation it plays) and the model's death and activate
+  sounds. On the wolf that is most of what you hear. A shipped model's animations are shared
+  by every creature that wears it, so first press **Give it its own animations...**: for a
+  shipped creature it copies the model and every animation into your mod (byte for byte;
+  only the model's paths change) and the creature wears the copy; for a model you imported,
+  it copies the animations and keeps the model's path. Then each sound has **Change...** and
+  **Import...**. These write straight into your mod, like Strike timing, so undo doesn't
+  reach them. Strike timing works on the copy too. When the game plays the activate sound
+  hasn't been seen. Proven in game 2026-12-27: a wolf with its own animations clucked on
+  every bite and screamed when it died, and the Ghoul Archer with its own animations still
+  drew and shot.
 - **Model:**
   - its model, its animations (click one to play it), and the animations this creature
     uses;

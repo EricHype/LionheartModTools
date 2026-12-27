@@ -37,6 +37,7 @@ import artcheck
 import blender_kit as kit
 import enemyedit_reach as reach
 import enemyedit_sound as sound_import
+import enemyedit_modelsound as modelsound
 import itemedit
 import itemedit_setup as setup
 import itemedit_test as testmenu
@@ -1512,6 +1513,34 @@ class EnemyWindow(QMainWindow):
             grid.addWidget(play, row, 2)
             grid.addWidget(ch, row, 3)
             grid.addWidget(imp, row, 4)
+        row = len(sounds) or 1
+        msounds = modelsound.model_sounds(self.lib, c.model) if c.model else []
+        if not msounds:
+            return box
+        owned = modelsound.owns_model(self.lib, c.model)
+        grid.addWidget(QLabel(f"<b>From its model</b> ({c.model.rsplit('/', 1)[-1]})"), row, 0, 1, 5)
+        row += 1
+        if not owned:
+            grid.addWidget(note("Its model plays these from its animations. They are shared by every creature on "
+                                "this model, so give it its own animations to change them."), row, 0, 1, 4)
+            own = QPushButton("Give it its own animations...")
+            own.clicked.connect(self.own_model_sounds)
+            grid.addWidget(own, row, 4)
+            row += 1
+        for s in msounds:
+            grid.addWidget(QLabel(s.words()), row, 0)
+            grid.addWidget(QLabel(s.file.rsplit("/", 1)[-1]), row, 1)
+            play = QPushButton("Play")
+            play.clicked.connect(lambda _c=False, f=s.file: self.play_sound(f))
+            grid.addWidget(play, row, 2)
+            if owned:
+                ch = QPushButton("Change...")
+                ch.clicked.connect(lambda _c=False, s=s: self.change_model_sound(s))
+                imp = QPushButton("Import...")
+                imp.clicked.connect(lambda _c=False, s=s: self.change_model_sound(s, imported=True))
+                grid.addWidget(ch, row, 3)
+                grid.addWidget(imp, row, 4)
+            row += 1
         return box
 
     def _model_card(self) -> QGroupBox:
@@ -1589,46 +1618,108 @@ class EnemyWindow(QMainWindow):
             self.edit("Change drop", lambda: c.set_drop(drop, ref), rebuild=True)
 
     def pick_sound(self, sound):
-        if not hasattr(self, "_sound_rows"):
-            self._sound_rows = [(f, f, "") for f in core.sound_choices(self.lib)]
-        dlg = ListPicker(self, f"Sound: {sound.when}", self._sound_rows,
-                         "Picking a sound plays it.", on_pick=self.play_sound)
-        if dlg.exec() == QDialog.Accepted and dlg.chosen():
-            f = dlg.chosen()
+        f = self._pick_sound_file(sound.when)
+        if f:
             self.edit("Change sound", lambda: self.creature.set_sound(sound, f), rebuild=True)
 
-    def import_sound(self, sound):
-        """Copy an Ogg Vorbis file into the mod (Sounds/Imported/<mod id>/) and make this sound play it."""
+    def _import_sound_file(self, title: str):
+        """Ask for an Ogg Vorbis file and copy it into the mod (Sounds/Imported/<mod id>/). Returns (Sound= value, a
+        description of the file), or None."""
         if not self._need_mod():
-            return
-        f, _ = QFileDialog.getOpenFileName(self, f"Import a sound: {sound.when}", "",
+            return None
+        f, _ = QFileDialog.getOpenFileName(self, f"Import a sound: {title}", "",
                                            "Ogg Vorbis sounds (*.ogg);;All files (*)")
         if not f:
-            return
+            return None
         try:
             info = sound_import.read_ogg(Path(f).read_bytes())
         except (sound_import.SoundError, OSError) as e:
             QMessageBox.warning(self, APP, str(e))
-            return
+            return None
         warn = sound_import.warnings(info)
         if warn and QMessageBox.question(self, APP, "\n\n".join(warn) + "\n\nImport it anyway?") != QMessageBox.Yes:
-            return
+            return None
         replace = self.lib.exists("Sounds/" + sound_import.sound_ref(self.mod, Path(f).stem))
         if replace and QMessageBox.question(self, APP, f"Your mod already has a sound called {Path(f).stem}. "
                                             "Replace it with this file?") != QMessageBox.Yes:
-            return
+            return None
         try:
             ref = sound_import.import_sound(self.lib, self.mod, Path(f), replace=replace)
         except sound_import.SoundError as e:
             QMessageBox.warning(self, APP, str(e))
-            return
+            return None
         self.lib.add_mod_file("Sounds/" + ref)
         if hasattr(self, "_sound_rows"):
             del self._sound_rows                 # the picker lists it from now on
+        return ref, f"{Path(f).name} ({info.words()})"
+
+    def import_sound(self, sound):
+        """Copy an Ogg Vorbis file into the mod and make this sound play it."""
+        got = self._import_sound_file(sound.when)
+        if got is None:
+            return
+        ref, what = got
         if self.edit("Import sound", lambda: self.creature.set_sound(sound, ref), rebuild=True):
-            self.statusBar().showMessage(f"{Path(f).name} ({info.words()}) is in your mod as {ref}. Save the "
-                                         "creature to keep the change.", 15000)
+            self.statusBar().showMessage(f"{what} is in your mod as {ref}. Save the creature to keep the change.",
+                                         15000)
             self.play_sound(ref)
+
+    # -- the model's own sounds (enemyedit_modelsound.py) ---------------------------
+
+    def _pick_sound_file(self, title: str):
+        if not hasattr(self, "_sound_rows"):
+            self._sound_rows = [(f, f, "") for f in core.sound_choices(self.lib)]
+        dlg = ListPicker(self, f"Sound: {title}", self._sound_rows, "Picking a sound plays it.",
+                         on_pick=self.play_sound)
+        return dlg.chosen() if dlg.exec() == QDialog.Accepted and dlg.chosen() else None
+
+    def change_model_sound(self, snd, imported: bool = False):
+        """Point one of the model's sounds at another file. Written straight into the mod, like Strike timing."""
+        if imported:
+            got = self._import_sound_file(snd.words())
+            f = got[0] if got else None
+        else:
+            f = self._pick_sound_file(snd.words())
+        if not f:
+            return
+        try:
+            out = modelsound.set_model_sound(self.lib, self.mod, snd, f, self.creature.model)
+        except icore.ItemError as e:
+            QMessageBox.warning(self, APP, str(e))
+            return
+        self.statusBar().showMessage(f"{snd.words()} now plays {f.rsplit('/', 1)[-1]}. Written into your mod "
+                                     f"({out.name}); undo doesn't reach it.", 15000)
+        self.play_sound(f)
+        self.rebuild()
+
+    def own_model_sounds(self):
+        """Give the creature's model its own copy of its animations and manifest, so its sounds can change."""
+        c = self.creature
+        if not self._need_mod():
+            return
+        mine = self.lib.where(modelsound.manifest_rel(c.model)) == "mod" and \
+            not self.lib.in_vanilla(modelsound.manifest_rel(c.model))
+        name = c.model.rsplit("/", 1)[-1] if mine else c.stem
+        if not mine:
+            name, ok = QInputDialog.getText(
+                self, APP, f"{c.model.rsplit('/', 1)[-1]} is shared by every creature that wears it. This makes "
+                "a copy of the model with its own animations, for this creature to wear. Name the copy:", text=name)
+            if not ok or not name.strip():
+                return
+        try:
+            written, ref = modelsound.own_animations(self.lib, self.mod, c.model, name)
+        except icore.ItemError as e:
+            QMessageBox.warning(self, APP, str(e))
+            return
+        if ref.lower() != c.model.lower():
+            self.models.append(ref)
+            self.edit("Give it its own animations", lambda: c.set_model(ref), rebuild=True)
+            self.statusBar().showMessage(f"It wears {ref.rsplit('/', 1)[-1]} now, with its own animations "
+                                         f"({len(written)} files in your mod). Save the creature to keep that.", 15000)
+        else:
+            self.rebuild()
+            self.statusBar().showMessage(f"{ref.rsplit('/', 1)[-1]} has its own animations now ({len(written)} "
+                                         "files in your mod).", 15000)
 
     def play_sound(self, file: str):
         rel = "Sounds/" + file
