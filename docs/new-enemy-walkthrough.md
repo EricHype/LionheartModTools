@@ -99,7 +99,11 @@ same names. That creature decides when each strike lands, as a share of the anim
 
 The new enemy is a copy of an existing creature, so it starts with that creature's stats, attacks, sounds and
 behaviour. Change what you want on the cards: name, level, stats, resistances, drops, sounds, and its combat
-behaviour. Press **Save into my mod**. [enemy-editor.md](enemy-editor.md) covers each card.
+behaviour. **Import...** on the Sounds card brings in a sound of your own, as an Ogg Vorbis file. Press **Save into
+my mod**. [enemy-editor.md](enemy-editor.md) covers each card.
+
+Sounds come from two places. The Sounds card holds the ones in the creature's file: when hurt, and while active.
+Its model plays the rest from its animations (a bite, a fidget growl, a death cry), and those can't be changed yet.
 
 What it can't get: a new kind of behaviour. It uses the game's own attack and AI setups, so there is no fleeing or
 calling for help.

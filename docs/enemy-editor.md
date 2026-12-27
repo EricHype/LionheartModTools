@@ -85,6 +85,16 @@ After that it's instant.
     instead of guessing.
 - **Sounds:** what it plays when hurt, when it dies and while it's active. **Play** plays
   one; **Change...** picks from the game's 1,436 sounds and plays each as you pick.
+  **Import...** uses a sound of your own: it copies the file into your mod under
+  `Sounds/Imported/<mod id>/`, lists it in `mod.json`, sets the sound and plays it. Every
+  sound the game ships is Ogg Vorbis, so the file must be too; a WAV, MP3, FLAC or Ogg Opus
+  file is refused with how to export one from Audacity (File > Export Audio, Ogg Vorbis). A
+  rate other than 44,100 or 22,050 Hz, or a sound over 4 seconds, is warned about: most
+  creature sounds last about a second. Proven in game 2026-12-27: a wolf whose hurt sound
+  was imported clucked like a chicken each time it was hit.
+  This card lists only the sounds in the creature's own file. Its model plays others from
+  its animations, which this card can't change yet: the wolf model's bite, fidget growls,
+  howl and death sounds are all the model's.
 - **Model:**
   - its model, its animations (click one to play it), and the animations this creature
     uses;

@@ -88,6 +88,12 @@ class Library:
     def exists(self, rel: str) -> bool:
         return rel.lower() in self._mod or rel.lower() in self._vanilla
 
+    def add_mod_file(self, rel: str) -> None:
+        """A file just written into the mod's files/ joins the list, without reading the folder again."""
+        if self.mod is None:
+            raise ValueError("there is no mod")
+        self._mod[rel.lower()] = self.mod / "files" / Path(rel)
+
     def in_vanilla(self, rel: str) -> bool:
         return rel.lower() in self._vanilla
 

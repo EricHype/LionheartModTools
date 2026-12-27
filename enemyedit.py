@@ -36,6 +36,7 @@ import enemyedit_import as importer
 import artcheck
 import blender_kit as kit
 import enemyedit_reach as reach
+import enemyedit_sound as sound_import
 import itemedit
 import itemedit_setup as setup
 import itemedit_test as testmenu
@@ -1505,8 +1506,12 @@ class EnemyWindow(QMainWindow):
             play.clicked.connect(lambda _c=False, f=s.file: self.play_sound(f))
             ch = QPushButton("Change...")
             ch.clicked.connect(lambda _c=False, s=s: self.pick_sound(s))
+            imp = QPushButton("Import...")
+            imp.setToolTip("Use a sound of your own: an Ogg Vorbis file, copied into your mod.")
+            imp.clicked.connect(lambda _c=False, s=s: self.import_sound(s))
             grid.addWidget(play, row, 2)
             grid.addWidget(ch, row, 3)
+            grid.addWidget(imp, row, 4)
         return box
 
     def _model_card(self) -> QGroupBox:
@@ -1591,6 +1596,39 @@ class EnemyWindow(QMainWindow):
         if dlg.exec() == QDialog.Accepted and dlg.chosen():
             f = dlg.chosen()
             self.edit("Change sound", lambda: self.creature.set_sound(sound, f), rebuild=True)
+
+    def import_sound(self, sound):
+        """Copy an Ogg Vorbis file into the mod (Sounds/Imported/<mod id>/) and make this sound play it."""
+        if not self._need_mod():
+            return
+        f, _ = QFileDialog.getOpenFileName(self, f"Import a sound: {sound.when}", "",
+                                           "Ogg Vorbis sounds (*.ogg);;All files (*)")
+        if not f:
+            return
+        try:
+            info = sound_import.read_ogg(Path(f).read_bytes())
+        except (sound_import.SoundError, OSError) as e:
+            QMessageBox.warning(self, APP, str(e))
+            return
+        warn = sound_import.warnings(info)
+        if warn and QMessageBox.question(self, APP, "\n\n".join(warn) + "\n\nImport it anyway?") != QMessageBox.Yes:
+            return
+        replace = self.lib.exists("Sounds/" + sound_import.sound_ref(self.mod, Path(f).stem))
+        if replace and QMessageBox.question(self, APP, f"Your mod already has a sound called {Path(f).stem}. "
+                                            "Replace it with this file?") != QMessageBox.Yes:
+            return
+        try:
+            ref = sound_import.import_sound(self.lib, self.mod, Path(f), replace=replace)
+        except sound_import.SoundError as e:
+            QMessageBox.warning(self, APP, str(e))
+            return
+        self.lib.add_mod_file("Sounds/" + ref)
+        if hasattr(self, "_sound_rows"):
+            del self._sound_rows                 # the picker lists it from now on
+        if self.edit("Import sound", lambda: self.creature.set_sound(sound, ref), rebuild=True):
+            self.statusBar().showMessage(f"{Path(f).name} ({info.words()}) is in your mod as {ref}. Save the "
+                                         "creature to keep the change.", 15000)
+            self.play_sound(ref)
 
     def play_sound(self, file: str):
         rel = "Sounds/" + file
