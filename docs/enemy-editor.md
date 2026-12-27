@@ -191,7 +191,8 @@ Beside the preview, **Where it appears** lists:
 
 Developer test maps are listed separately, because players never visit them. A new
 creature shows "Nothing in the game spawns this creature" until you place it with the map
-editor.
+editor's **Edit > Add Creature Spawner...** ([new-enemy-walkthrough.md](new-enemy-walkthrough.md),
+step 6).
 
 ## Spawning it in the game
 

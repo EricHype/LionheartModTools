@@ -108,9 +108,21 @@ Watch that it appears as your model, walks, attacks and deals damage (the combat
 
 ## 6. Put it in the world and share it
 
-The map editor can't yet point a spawner at a new creature. To place one, add a generator for it to the map's
-`.zax` by hand, as Recipe A in [adding-a-new-character.md](adding-a-new-character.md) describes; **Where it appears**
-then lists it. Until then the test menu is the way to meet it.
+Place it with the map editor (`mapedit.py`):
+
+1. Copy the map you want it in into your mod, under the same path (`files/Levels/...`), and open it there. If
+   another enabled mod already changes that map, copy that mod's version instead, or yours replaces its changes.
+2. Choose **Edit > Add Creature Spawner...**. Your mod's creatures are listed first. Pick yours, how many it makes,
+   and its spread, and press OK. One tier up to party strength 60 meets every party. A creature with Tough and Super
+   versions can have a tier each, as the shipped spawners do.
+3. The spawner lands at the centre of the view. Drag it where you want it.
+4. Save. The map is added to your mod's file list, so the install takes it.
+
+Select any spawner and press **Edit spawner...** in Properties to change what it makes. You can also put your
+creature into a shipped spawner. **Where it appears** in the enemy editor then lists the map.
+
+A new spawner only appears in a save that has never visited its map, because the game keeps a visited map's state in
+the save. Test it by going into the map for the first time, from an earlier save or a new game.
 
 Before you share the mod, take the test menu out with **Test menu...** at the top of the editor. A generated model
 carries its generator's licence: FLUX.1-schnell (Apache 2.0) and TRELLIS (MIT), used for the ghoul, both allow it.
@@ -137,6 +149,9 @@ carries its generator's licence: FLUX.1-schnell (Apache 2.0) and TRELLIS (MIT), 
    Its Attack01 bite lands later than the Ghoul's, so **Strike timing...** moves that strike from 28% to 55%.
 4. **Enemy:** made from the Ghoul Male, so it kept the ghoul's diseased bite.
 5. **In game** (2026-12-26): it came out beside the player, faced them, and killed them in three strikes (6, 5, 6).
+6. **In the world** (2026-12-26): a spawner placed in the Crossroads with **Add Creature Spawner**, 260 from where
+   the road from Barcelona arrives. Walking in from a save that had never been there, the player met it and was
+   killed (6, 5, 7), and it went on to fight Fang, the wolf who waits there.
 
 **It worked, and it didn't fit in.** That first serpent never had its art checked. Checked afterwards, it sat at the
 edge of the shipped range on six measures: murky and grey on screen, three times the triangles, one flat olive with

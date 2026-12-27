@@ -129,5 +129,5 @@ def summary(a: Appearances) -> list[str]:
                    f"{'s' * (len(a.test_maps) != 1)}, which players never visit.")
     if not a.maps and not a.scripts:
         out.append("Nothing in the game spawns this creature. Use Spawn it in the game to "
-                   "try it, and the map editor to place it.")
+                   "try it, and the map editor's Edit > Add Creature Spawner to place it.")
     return out

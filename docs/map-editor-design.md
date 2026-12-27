@@ -471,6 +471,27 @@ layer starts hidden. The 73 that carry loot are in Loot instead, shown by defaul
 - No vertex editing. **Pasting an area makes a new one**, and per "Interaction zones"
   below, hand-made `CFreeRangePoly` zones have not been seen to work in-game.
 
+## Spawners
+
+`mapedit_spawners.py` reads, edits and creates creature spawners, and `mapedit_spawner_ui.py` is the dialog:
+**Edit > Add Creature Spawner...** places one, and **Edit spawner...** in Properties changes any selected one. A
+spawner is an invisible `Editor/Enemy Generator Spot` whose `CGeneratorAI` has an area (an oval with a Radius, or a
+rectangle) and tiers (`CGeneratorAIGroup`: the party strength it is used up to, how many, and weighted creature cans).
+
+Measured over the 2,405 spawners in the shipped maps (2026-12-26): 2,045 of 2,046 generator spots write the generator
+in one field order, which a new spawner copies; strengths can be fractional (1.5, 19.9); three groups carry a
+`Dynamic Properties` block; 11 spawners give two tiers the same strength; 966 entries make NPCs from Character
+Templates under `Levels/`, not monster cans. An edit therefore updates each group's own node in place, in the order
+written, and read-then-write leaves all 2,405 spawners and all 161 shipped maps byte-identical
+(`tests/test_mapedit_spawners.py`).
+
+A spawner naming a can that no mod or game file provides is an error in the issue list: a missing can crashes the
+map on load. Saving a map that sits in a mod also lists it in the mod's `mod.json`; without that, modmanager refused
+to install a mod holding a map copied in by hand.
+
+Proven in game 2026-12-26: a Sand Serpent spawner placed in the Crossroads this way spawned it for a save entering the
+map for the first time (`bot_door.py`), and it killed the player and fought Fang.
+
 ## Explicitly out of scope for v1
 
 - **Terrain *editing*.** Rendering it is solved and implemented (see "Terrain" above); authoring

@@ -31,7 +31,7 @@ from PySide6.QtWidgets import (
     QLineEdit, QDoubleSpinBox, QSpinBox, QCheckBox, QListWidget, QListWidgetItem,
     QTreeWidget, QTreeWidgetItem, QLabel, QMessageBox, QDialog, QPlainTextEdit,
     QGraphicsSimpleTextItem, QAbstractSpinBox, QProgressBar,
-    QDialogButtonBox, QInputDialog, QMenu, QFileDialog,
+    QDialogButtonBox, QInputDialog, QMenu, QFileDialog, QPushButton,
 )
 
 import zax_render as zr
@@ -47,6 +47,8 @@ from mapedit_script import ScriptDock
 from mapedit_prefabs import (
     Prefab, prefab_from_nodes, load_library, save_library, VANILLA_LIBRARY, USER_LIBRARY,
 )
+import mapedit_spawners as spawners
+from mapedit_spawner_ui import SpawnerDialog
 
 DEFAULT_DATA_ROOT = (
     r"C:\Program Files (x86)\GOG Galaxy\Games\Lionheart - Legacy of the Crusader\data"
@@ -455,6 +457,27 @@ class AddEntityCommand(QUndoCommand):
             self.window.scene.removeItem(self.item)
             self.window.entity_items.pop(id(self.entity.node), None)
         self.window.schedule_validate()
+
+
+class EditSpawnerCommand(QUndoCommand):
+    """Replace a spawner's tiers and spread. Read and write leave every shipped spawner byte-identical, so undo
+    writes back the spawner as it was read."""
+
+    def __init__(self, window: "MainWindow", entity, old, new):
+        super().__init__(f"Edit {entity.name or 'spawner'}")
+        self.window, self.entity, self.old, self.new = window, entity, old, new
+
+    def _apply(self, sp):
+        spawners.write(self.entity.node, sp)
+        self.window.doc.dirty = True
+        self.window.show_entity_properties(self.entity)
+        self.window.schedule_validate()
+
+    def redo(self):
+        self._apply(self.new)
+
+    def undo(self):
+        self._apply(self.old)
 
 
 class DeleteEntityCommand(QUndoCommand):
@@ -1251,6 +1274,13 @@ class MainWindow(QMainWindow):
         form.addRow(self.prop_collideable)
         form.addRow(self.prop_half)
         form.addRow(self.prop_full)
+        self.prop_spawner = QLabel()
+        self.prop_spawner.setWordWrap(True)
+        self.prop_spawner_button = QPushButton("Edit spawner...")
+        self.prop_spawner_button.setToolTip("Which creatures this spawner makes, how many, and for which party strengths")
+        self.prop_spawner_button.clicked.connect(self.edit_selected_spawner)
+        form.addRow(self.prop_spawner)
+        form.addRow(self.prop_spawner_button)
 
         prop_dock = QDockWidget("Properties", self)
         prop_dock.setWidget(prop_widget)
@@ -1366,6 +1396,10 @@ class MainWindow(QMainWindow):
         paste_action.setStatusTip(
             "Paste the copied entities at the mouse cursor (or beside the originals)")
         paste_action.triggered.connect(self.paste_entities)
+        spawner_action = edit_menu.addAction("Add Creature &Spawner...")
+        spawner_action.setStatusTip(
+            "Place a spawner for any creature, your mod's new ones included, at the centre of the view")
+        spawner_action.triggered.connect(self.add_spawner)
         prefab_action = edit_menu.addAction("Save Selection as P&refab...")
         prefab_action.setStatusTip(
             "Store the selected entities as one placeable group in the palette's Prefabs")
@@ -2037,6 +2071,11 @@ class MainWindow(QMainWindow):
             self.prop_collideable.setChecked((entity.node.get("Collideable") or "0") == "1")
             self.prop_half.setChecked((entity.node.get("Half Height") or "0") == "1")
             self.prop_full.setChecked((entity.node.get("Full Height") or "0") == "1")
+        is_sp = entity is not None and spawners.is_spawner(entity.node)
+        self.prop_spawner.setVisible(is_sp)
+        self.prop_spawner_button.setVisible(is_sp)
+        if is_sp:
+            self.prop_spawner.setText("Spawns:\n" + spawners.summary(spawners.read(entity.node)))
         self._updating_props = False
 
     def on_prop_name_changed(self):
@@ -2125,6 +2164,7 @@ class MainWindow(QMainWindow):
 
     def run_validate(self):
         self.issues = validate(self.doc, self.cat)
+        self.issues += self._spawner_issues()
         self._refresh_issue_list()
         self._refresh_overlay()
         self.setWindowTitle(self._title())
@@ -2481,13 +2521,24 @@ class MainWindow(QMainWindow):
     def save(self):
         try:
             self.doc.save()
+            added = self.register_in_mod()
         except Exception as exc:
             QMessageBox.critical(self, "Save failed", str(exc))
             return
         self.setWindowTitle(self._title())
         self.statusBar().showMessage(
-            "Saved. Run modmanager.py install and build for this change to reach the game.",
-            8000)
+            ("Saved, and added to the mod's file list. " if added else "Saved. ")
+            + "Run modmanager.py install and build for this change to reach the game.", 8000)
+
+    def register_in_mod(self) -> bool:
+        """List this map in its mod's mod.json if it is not there yet; True if it was added. modmanager refuses to
+        install a mod whose files/ holds a file mod.json does not list, so a map copied into a mod and saved here
+        would otherwise never reach the game (found 2026-12-26 placing a spawner in the Blacksmith map)."""
+        ctx, root = self._mod_context(), self._mods_root()
+        if not ctx or root is None or not (root / ctx[0] / "mod.json").is_file():
+            return False
+        from canedit_core import register_in_mod_json
+        return register_in_mod_json(root / ctx[0], ctx[1])
 
     # -- deploy ----------------------------------------------------------
 
@@ -2872,6 +2923,95 @@ class MainWindow(QMainWindow):
         ent = self._entity_for_list_item(item)
         if ent is not None:
             self.open_dialogue_for(ent)
+
+    # -- spawners ------------------------------------------------------------
+
+    def _creature_lib(self):
+        """The game's files as this map's mod sees them, for the creature list; None if data.dat's vanilla copy is
+        not there (the editor then cannot list creatures, and says so)."""
+        if not hasattr(self, "_creature_library"):
+            from icontool import Library
+            from canedit_core import default_vanilla_dat
+            ctx, root = self._mod_context(), self._mods_root()
+            mod = root / ctx[0] if ctx and root else None
+            try:
+                self._creature_library = Library(default_vanilla_dat(self.game_dir), mod)
+            except (SystemExit, OSError, ValueError):
+                self._creature_library = None
+        return self._creature_library
+
+    def _known_creatures(self) -> set[str] | None:
+        """Every can name a spawner could use: the game's, this mod's, and any other mod's beside it (an enabled
+        mod can provide a creature too)."""
+        if not hasattr(self, "_known_creature_refs"):
+            lib = self._creature_lib()
+            if lib is None:
+                self._known_creature_refs = None
+            else:
+                known = spawners.known_refs(lib)
+                root = self._mods_root()
+                for files in (root.glob("*/files") if root else []):
+                    for can in files.rglob("*.can"):
+                        rel = can.relative_to(files).as_posix().lower()
+                        known.add(rel[:-4])
+                        if rel.startswith("resources/"):
+                            known.add(rel[len("resources/"):-4])
+                self._known_creature_refs = known
+        return self._known_creature_refs
+
+    def _spawner_issues(self):
+        from mapedit_core import Issue, Entity
+        known = self._known_creatures()
+        if known is None:
+            return []
+        out = []
+        ents = {id(e.node): e for e in self.doc.entities()}
+        for node, ref in spawners.missing_creatures([e.node for e in ents.values()], known):
+            e = ents[id(node)]
+            out.append(Issue("error", f"{e.name or 'a spawner'} makes {ref}, which no mod or game file provides: "
+                                      "the map crashes when it loads", [e], (e.x, e.y)))
+        return out
+
+    def _creature_choices(self):
+        lib = self._creature_lib()
+        if lib is None:
+            QMessageBox.warning(self, "No creature list",
+                                "The creature list is read from data.dat.vanilla.bak in the game folder, which "
+                                "modmanager.py makes the first time it builds. Build once, then try again.")
+            return None
+        return spawners.creature_refs(lib)
+
+    def add_spawner(self):
+        creatures = self._creature_choices()
+        if creatures is None:
+            return
+        first = next(iter(creatures), "")
+        sp = spawners.Spawner([spawners.Tier(spawners.TOP_STRENGTH, 1, 1, [(first, 1)])])
+        dlg = SpawnerDialog(self, sp, creatures, "Add creature spawner")
+        if dlg.exec() != QDialog.Accepted:
+            return
+        centre = self.view.mapToScene(self.view.viewport().rect().center())
+        node = spawners.new_spawner(dlg.result_spawner(), round(centre.x()), round(centre.y()))
+        self.undo_stack.push(AddEntityCommand(self, spawners.SPAWNER_MODEL, centre.x(), centre.y(), source=node))
+        self.statusBar().showMessage(
+            "Spawner placed at the centre of the view; drag it where you want it. New spawners do not appear on a "
+            "save that has already visited this map.", 10000)
+
+    def edit_selected_spawner(self):
+        entity = self.selected_entity()
+        if entity is None or not spawners.is_spawner(entity.node):
+            self.statusBar().showMessage("Select a spawner first.", 4000)
+            return
+        creatures = self._creature_choices()
+        if creatures is None:
+            return
+        old = spawners.read(entity.node)
+        dlg = SpawnerDialog(self, old, creatures, f"Spawner: {entity.name}")
+        if dlg.exec() != QDialog.Accepted:
+            return
+        new = dlg.result_spawner()
+        if new != old or new.radius != old.radius:
+            self.undo_stack.push(EditSpawnerCommand(self, entity, old, new))
 
     # -- dialogue ------------------------------------------------------------
 
