@@ -42,7 +42,7 @@ for act in bpy.data.actions:
             pb.rotation_quaternion = R.inverted() @ Quaternion((w, x, y, z)) @ R
             pb.keyframe_insert("rotation_quaternion", frame=f)
             if pb.name == "Bip01":
-                pb.location = R.inverted() @ Vector((0, 0, -drop))
+                pb.location = R.inverted() @ Vector(s.root(act.name, dur * f / frames, dur, drop))
                 pb.keyframe_insert("location", frame=f)
     done.append(act.name)
 bpy.ops.wm.save_as_mainfile(filepath=sys.argv[sys.argv.index("--") + 1])

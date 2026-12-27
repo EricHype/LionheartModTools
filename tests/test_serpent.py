@@ -55,7 +55,8 @@ class ShapeTest(unittest.TestCase):
         for clip in ("Attack01", "Attack02"):
             dur, hit = serpent.CLIPS[clip], serpent.HITS[clip]
             jaw = [serpent.pose(clip, dur * f / 100, dur)[0]["Bip01 Jaw"][0] for f in range(101)]
-            neck = [serpent.pose(clip, dur * f / 100, dur)[0]["Bip01 Neck1"][0] for f in range(101)]
+            neck = [sum(serpent.pose(clip, dur * f / 100, dur)[0][n][0] for n in serpent.NECKS[:2])
+                    for f in range(101)]                                  # the first skeleton's Neck1
             h = round(hit * 100)
             self.assertGreater(max(jaw), 45, clip)                        # wide, and downward
             self.assertIn(jaw.index(max(jaw)), range(h - 12, h - 3), clip)

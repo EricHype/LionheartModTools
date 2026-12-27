@@ -332,8 +332,8 @@ markers move with it.
 - Two things Blender writes that the writers now read: joint indices as bytes (under 256 bones), and a channel that
   never moves as two STEP keys.
 
-**From nothing shipped.** `examples/serpent/build_serpent.py` makes a whole creature in code: a 19-bone skeleton (a
-root, a tail of eight bones, a neck of five, a head and a jaw), a skinned mesh, a scale texture, and the nine clips the
+**From nothing shipped.** `examples/serpent/build_serpent.py` makes a whole creature in code: a 32-bone skeleton (a
+root, a tail of sixteen bones, a neck of ten, a head and a jaw), a skinned mesh, a scale texture, and the nine clips the
 Ghoul Male has, each animated for a snake: the idle sways and breathes, the walk throws waves down the body, the
 strikes rear back and lunge with the jaw open at the moment the Ghoul's sidecar fires the hit (28% of `Attack01`, 73%
 of `Attack02`), and the death rolls it onto its side. The Ghoul supplies only the container (file layout, material
@@ -368,6 +368,17 @@ template: the rig writer does not rescale, and the first serpent was three Ghoul
   strike to 55% with Strike timing... in the enemy editor**, or the damage lands before the bite; Attack02 keeps the
   Ghoul's 73%. Proven in game 2026-12-26: the Sand Serpent built this way, at 55%, killed the player (6, 5, 5); it
   struck from behind the player, so the bot's frames do not show the mouth.
+- **Painted, shaped and given more bones (2026-12-26).** Beside Raymundo it still looked like a clean generated tube:
+  even stripes, no painted detail, a capsule for a head, and 19 bones where every shipped monster has 30 or more, so
+  its curves bent in segments. The texture now has irregular rough-edged blotches zigzagging down the back with broken
+  pale rims, flank spots, a faint scale grid, grime and baked light (the spine lit, the flanks in shade) over a dirty
+  tan belly; the head is a viper's (broad at the hinge, flat on top, brow ridges, a blunt snout, set off from a
+  narrower neck); the tail and neck have twice the bones, each taking its share of the old bend, so the motion kept
+  its shape. 786 triangles (shipped median 838).
+- **The walk.** Its sidecar plays at "Pixels Translation Per Second", so the game sets the loop's speed from how far
+  the root travels in it. The first walk moved the root nowhere and raced; it now carries it 150 units a loop
+  (`WALK_STRIDE`). Seen in game 2026-12-26 with `bot_summon.py ... flee`: it chased a running player across open
+  ground, body in an even S.
 
 ## Recipe G — a generated or downloaded mesh on a shipped creature
 
