@@ -400,6 +400,24 @@ SOUND_WHEN = {
 }
 
 
+def _play_node(animation: str) -> ResourceNode:
+    """Play an animation on the creature and hand back to its AI, as all 86 shipped CPlayAnimationActions in Shoot
+    Completed do."""
+    return ResourceNode("CMultipleActionsAction", [("Action", ResourceNode("Array", [
+        ("Item Count", "1"),
+        ("Action", ResourceNode("CPlayAnimationAction", [
+            ("Animation", animation), ("Random From Sequencial Set", "0"), ("Target Name", "$Trigger"),
+            ("When Done", "Stop on last frame"), ("End Sequence Name", "Idle"), ("Delay Between Targets", "0"),
+            ("Play In Reverse", "0"), ("AI To Interrupt", "CSkeletonAI")]))]))])
+
+
+def _played(node: ResourceNode | None) -> str:
+    for n in walk(node) if node is not None else []:
+        if n.type_name == "CPlayAnimationAction" and (n.get("Animation") or "").strip():
+            return n.get("Animation").strip()
+    return ""
+
+
 class Creature:
     def __init__(self, lib: Library, can: ResDoc, race: ResDoc | None):
         self.lib, self.can, self.race = lib, can, race
@@ -759,12 +777,7 @@ class Creature:
         atk = self._attack_ai()
         if atk is None:
             raise ItemError("It has no attack, so nothing comes after one.")
-        play = ResourceNode("CMultipleActionsAction", [("Action", ResourceNode("Array", [
-            ("Item Count", "1"),
-            ("Action", ResourceNode("CPlayAnimationAction", [
-                ("Animation", animation), ("Random From Sequencial Set", "0"), ("Target Name", "$Trigger"),
-                ("When Done", "Stop on last frame"), ("End Sequence Name", "Idle"), ("Delay Between Targets", "0"),
-                ("Play In Reverse", "0"), ("AI To Interrupt", "CSkeletonAI")]))]))])
+        play = _play_node(animation)
         sc = child(atk, "Shoot Completed")
         if sc is None:
             if not 1 <= one_in <= 20:
@@ -781,6 +794,58 @@ class Creature:
         arr.fields.append(("Action", play))
         arr.set("Item Count", str(len(arr.items())))
         return 1, len(arr.items())
+
+    # When it first sees you: a CSkeletonTransition into Attack. CSkeletonAI's state change (0x473b00 in the GOG
+    # Lionheart.exe) stops the old state's AI, starts the new one's, then runs the matching transitions last
+    # (0x473e70), marking each done unless its Trigger is Every Time. CPlayAnimationAction (0x5761d0) swaps CSkeletonAI
+    # out for a stand-in while it plays, and the AI starts over when it comes back (0x4721e0), so it spots the player
+    # again and re-enters Attack: Once Per New Target plays once, while Every Time would play forever and the creature
+    # would never fight. It is put first because the action does nothing while a CTemporaryTaskAI runs on the
+    # creature, and 108 shipped creatures add a temporary AI in their first transition into Attack.
+
+    def on_sight(self) -> str:
+        """The animation it plays when it first sees a target, or ''."""
+        for t in self._sight_transitions():
+            return _played(child(t, "Action"))
+        return ""
+
+    def _sight_transitions(self) -> list[ResourceNode]:
+        ai = self.activity("CSkeletonAI")
+        arr = child(ai, "Transition") if ai is not None else None
+        return [t for t in (arr.items() if arr is not None else []) if t.get("To State") == "Attack"
+                and t.get("Trigger") != "Every Time" and child(t, "Action") is not None
+                and child(t, "Action").type_name == "CMultipleActionsAction" and _played(child(t, "Action"))
+                and len(child(child(t, "Action"), "Action").items()) == 1]
+
+    def play_on_sight(self, animation: str) -> None:
+        animation = animation.strip()
+        if not model_info(self.lib, self.model).finds(animation):
+            raise ItemError(f"Its model has no animation called {animation}.")
+        ai = self.activity("CSkeletonAI")
+        if ai is None or self._attack_ai() is None:
+            raise ItemError("It has no attack, so it never notices anyone to play it for.")
+        self.stop_on_sight()
+        arr = child(ai, "Transition")
+        if arr is None:
+            arr = ResourceNode("Array", [("Array Count", "0")])      # a transition list counts with Array Count
+            ai.set("Transition", arr)
+        node = ResourceNode("CSkeletonTransition", [("Trigger", "Once Per New Target"), ("From State", "Any"),
+                                                    ("To State", "Attack"), ("Action", _play_node(animation)),
+                                                    ("IsDone", "0")])
+        count = next(key for key, _v in arr.fields if key in ("Array Count", "Item Count"))
+        i = next(k for k, (key, _v) in enumerate(arr.fields) if key == count) + 1
+        arr.fields.insert(i, ("Array Item", node))
+        arr.set(count, str(len(arr.items())))
+
+    def stop_on_sight(self) -> None:
+        ai = self.activity("CSkeletonAI")
+        arr = child(ai, "Transition") if ai is not None else None
+        mine = self._sight_transitions()
+        if arr is None or not mine:
+            return
+        arr.fields = [(k, v) for k, v in arr.fields if not any(v is t for t in mine)]
+        count = next(key for key, _v in arr.fields if key in ("Array Count", "Item Count"))
+        arr.set(count, str(len(arr.items())))
 
     def stop_after_attack(self, animation: str) -> None:
         atk = self._attack_ai()

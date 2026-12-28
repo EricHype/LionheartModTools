@@ -1666,6 +1666,17 @@ class EnemyWindow(QMainWindow):
                                                                  lambda: self.creature.stop_after_attack(a), True))
             row.addWidget(rm)
             lay.addLayout(row)
+        sight = c.on_sight()
+        if sight:
+            row = QHBoxLayout()
+            row.addWidget(QLabel(f"When it first sees someone: <a href='{sight}'>{sight}</a>"))
+            row.itemAt(0).widget().linkActivated.connect(self.preview.play)
+            row.addStretch(1)
+            rm = QPushButton("Stop")
+            rm.setToolTip(f"Stop playing {sight} when it first sees someone.")
+            rm.clicked.connect(lambda: self.edit("Stop on sight", lambda: self.creature.stop_on_sight(), True))
+            row.addWidget(rm)
+            lay.addLayout(row)
         unplayed = c.unplayed_animations()
         if unplayed:
             lay.addWidget(note("Nothing plays: " + ", ".join(unplayed) + ". Play one after attacks to use it."))
@@ -1677,6 +1688,11 @@ class EnemyWindow(QMainWindow):
                          "What it does after attacks isn't a random choice, so nothing can be added to it.")
         after.clicked.connect(self.play_after_attack)
         lay.addWidget(after)
+        seen = QPushButton("Play one when it first sees someone...")
+        seen.setEnabled(bool(info.clips) and c._attack_ai() is not None)
+        seen.setToolTip("A roar or a howl as it notices each new enemy, before it fights.")
+        seen.clicked.connect(self.play_on_sight)
+        lay.addWidget(seen)
         if info.scaling:
             lay.addWidget(note(f"Size: {info.scaling}. The size belongs to the model, so it "
                                "can't be changed for one creature."))
@@ -1982,6 +1998,21 @@ class EnemyWindow(QMainWindow):
         if dlg.exec() == QDialog.Accepted:
             a, n = anim.currentText(), often.value()
             self.edit(f"Play {a} after attacks", lambda: self.creature.play_after_attack(a, n), True)
+
+    def play_on_sight(self):
+        c = self.creature
+        if c is None:
+            return
+        info = core.model_info(self.lib, c.model)
+        unplayed = c.unplayed_animations()
+        names = unplayed + [x for x in info.clip_names if x not in unplayed]
+        if not names:
+            return
+        anim, ok = QInputDialog.getItem(self, "Play one when it first sees someone",
+                                        "Each time it notices someone new, it plays this, then fights.\n"
+                                        "Animation:", names, 0, False)
+        if ok and anim:
+            self.edit(f"Play {anim} on sight", lambda: self.creature.play_on_sight(anim), True)
 
     def add_animation(self):
         c = self.creature

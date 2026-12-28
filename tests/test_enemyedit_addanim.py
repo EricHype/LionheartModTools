@@ -188,6 +188,30 @@ class AfterAttackTest(unittest.TestCase):
         self.assertEqual(c.after_attack_choices(), n)
         self.assertEqual(c.after_attack(), [("spellcast", 1, 5)])
 
+    def test_a_wolf_howls_on_sight(self):
+        """CSkeletonAI runs its transitions last in a state change and marks them done unless Every Time; the
+        animation's interrupt restarts the AI, which re-enters Attack, so Once Per New Target plays it once."""
+        c = core.Creature.from_library(self.lib, WOLF)
+        self.assertEqual(c.on_sight(), "")
+        c.play_on_sight("Howl")
+        c.save_into_mod(self.mod)
+        c = core.Creature.from_library(Library(DAT, self.mod), WOLF)
+        self.assertEqual(c.on_sight(), "Howl")
+        arr = core.child(c.activity("CSkeletonAI"), "Transition")
+        first = arr.items()[0]
+        self.assertEqual((first.get("Trigger"), first.get("From State"), first.get("To State")),
+                         ("Once Per New Target", "Any", "Attack"))
+        self.assertEqual(arr.get("Array Count"), "2")
+        self.assertEqual(core.child(arr.items()[1], "Action").type_name, "CRandomAction")   # its bark, untouched
+        self.assertEqual(c.unplayed_animations(), [])
+        c.play_on_sight("Fidget01")                      # replaces, never stacks
+        self.assertEqual((c.on_sight(), arr.get("Array Count")), ("Fidget01", "2"))
+        c.stop_on_sight()
+        self.assertEqual((c.on_sight(), arr.get("Array Count")), ("", "1"))
+        # no shipped creature has one, so nothing shipped reads as having one
+        for name in core.creature_cans(self.lib):
+            self.assertEqual(core.Creature.from_library(self.lib, name).on_sight(), "", name)
+
     def test_refused_when_not_a_random_choice(self):
         for name in core.creature_cans(self.lib):
             c = core.Creature.from_library(self.lib, name)
@@ -259,6 +283,14 @@ class AddAnimationWindowTest(unittest.TestCase):
                 self.assertEqual(w.creature.after_attack(), [])
                 w.undo.undo()
                 self.assertEqual(w.creature.after_attack(), [("Howl", 1, 3)])
+                saved_item = QInputDialog.getItem
+                QInputDialog.getItem = staticmethod(lambda *a, **k: ("Howl", True))
+                try:
+                    w.play_on_sight()
+                finally:
+                    QInputDialog.getItem = saved_item
+                self.assertEqual(w.creature.on_sight(), "Howl")
+                self.assertTrue(any(b.text() == "Stop" for b in w.cards_area.widget().findChildren(QPushButton)))
                 w.creature = None
                 w.close()
             finally:

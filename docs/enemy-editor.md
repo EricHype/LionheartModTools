@@ -242,6 +242,17 @@ than it had. A few creatures do something other than a random choice there, and 
 
 Proven in game 2026-12-27: a wolf set to howl after 1 in 3 attacks howled after some bites and kept attacking.
 
+### Playing it when it first sees someone
+
+**Play one when it first sees someone...** has the creature play an animation (a roar, a howl) each time it notices
+someone new, then fight. **Stop** beside it takes it off. It is added as the first of the creature's transitions into
+attacking, set to happen once per new target.
+
+Never set a transition like this to happen every time it enters combat: playing the animation pauses the creature's AI,
+which starts over afterwards and enters combat again, so it would roar forever and never fight. The editor only ever
+uses once per new target. (Read in the game's code with Ghidra; `docs/engine-notes.md` in Lionheart Fixt has the
+addresses.)
+
 ## Where it appears
 
 Beside the preview, **Where it appears** lists:
