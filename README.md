@@ -386,7 +386,7 @@ stats. Saves go into your mod, as with the item editor. The preview is three.js 
 (MIT, vendored in `viewer/vendor/three`) in a Qt web view. See
 [`docs/enemy-editor.md`](docs/enemy-editor.md), and
 [`docs/enemy-editor-e0.md`](docs/enemy-editor-e0.md) for the findings it rests on. To make a whole new enemy, from a
-picture or your own model to a fight in the game, follow
+picture or your own model to a creature in the world with its own sounds and animations, follow the full guide,
 [`docs/new-enemy-walkthrough.md`](docs/new-enemy-walkthrough.md).
 
 ## The item editor
