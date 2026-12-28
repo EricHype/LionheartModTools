@@ -306,6 +306,10 @@ Made from the Gray Wolf, with 500 hit points so it lived long enough to watch (2
 3. **An unused animation:** the wolf's model has a `Howl` no wolf plays. With **Play one after attacks...** at 1 in 3,
    it howled now and then between bites and kept fighting. Moved to **Play one when it first sees someone...**, it
    howled once as it noticed the player, then attacked.
+4. **An animation made in Blender:** a kit for its model, the Howl action duplicated as `Roar` with a rear-up keyed
+   on top, exported with Blender's glTF exporter (+Y Up unticked, Actions), and added with **Add an animation...**
+   like Howl. Set to play on sight, it reared up and howled once, then attacked. The keying was done by
+   `examples/wolf_roar/roar_blender.py`; by hand it is a rotation keyed on the root bone in the Action Editor.
 
 ## What can't be done
 

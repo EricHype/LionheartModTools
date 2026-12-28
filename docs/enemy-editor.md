@@ -221,7 +221,10 @@ strikes and sounds of the one it's **like** (`Attack01` for `Attack02`); change 
 the Sounds card.
 
 Proven in game 2026-12-27: a wolf given an `Attack02` (its bite with a full turn added, and a chicken's cluck) spun
-and clucked on some bites and bit normally on others, with no change to the wolf itself.
+and clucked on some bites and bit normally on others, with no change to the wolf itself. And a `Roar` made in
+Blender (its Howl duplicated in a kit, a rear-up keyed on top, exported with Blender's own glTF exporter) went in the
+same way and played: set to play on sight, the wolf reared up and howled once, then attacked
+(`examples/wolf_roar/roar_blender.py`).
 
 The model's list of animations is a count followed by their paths in all 190 shipped models that have any, so a new
 one is added to the end and the count goes up by one (`enemyedit_addanim.py`).
