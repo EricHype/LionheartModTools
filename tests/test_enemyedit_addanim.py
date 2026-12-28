@@ -190,7 +190,8 @@ class AfterAttackTest(unittest.TestCase):
 
     def test_a_wolf_howls_on_sight(self):
         """CSkeletonAI runs its transitions last in a state change and marks them done unless Every Time; the
-        animation's interrupt restarts the AI, which re-enters Attack, so Once Per New Target plays it once."""
+        animation's interrupt restarts the AI, which re-enters Attack, so Once Per New Target plays it once. In game
+        2026-12-27 the test wolf howled once as it noticed the player, then attacked; the user watched it."""
         c = core.Creature.from_library(self.lib, WOLF)
         self.assertEqual(c.on_sight(), "")
         c.play_on_sight("Howl")

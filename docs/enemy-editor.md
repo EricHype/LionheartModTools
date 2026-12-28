@@ -253,6 +253,9 @@ which starts over afterwards and enters combat again, so it would roar forever a
 uses once per new target. (Read in the game's code with Ghidra; `docs/engine-notes.md` in Lionheart Fixt has the
 addresses.)
 
+Proven in game 2026-12-27: the test wolf set to howl on sight howled once as it noticed the player, then attacked,
+and didn't howl again.
+
 ## Where it appears
 
 Beside the preview, **Where it appears** lists:
