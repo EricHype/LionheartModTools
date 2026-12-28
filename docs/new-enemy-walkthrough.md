@@ -98,7 +98,8 @@ same names. That creature decides when each strike lands, as a share of the anim
 **A new animation, such as a second attack,** works on any model with its own animations, fitted ones included: press
 **Give it its own animations...** on the Sounds card first. Then make a kit, duplicate an action in Blender, animate it,
 export, and use **Add an animation...** on the Model card. Name it `Attack02` beside an `Attack01` and the creature
-mixes it into its attacks by itself.
+mixes it into its attacks by itself. Name it anything else (`Roar`) and use **Play one after attacks...** to have it
+played now and then between attacks.
 
 ## 4. Make it an enemy
 

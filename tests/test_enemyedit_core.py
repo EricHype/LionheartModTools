@@ -58,6 +58,12 @@ class EnemyCoreTests(unittest.TestCase):
                 problems[n.rsplit("/", 1)[-1]] = c.problems()
         # the known cases only: the Horse's missing Attack, and monsters on a player race
         self.assertEqual(problems.pop("Horse.can"), ["Its model has no animation for: Attack."])
+        # and three whose hit reaction plays "hit" on a model whose clip is GetHit (two of them Simon's test cans)
+        for name in ("Mongol Bounty Hunter Attacker.can", "Simon Bow Fire Test.can", "Simon Spell Cast Test.can"):
+            self.assertIn("Its model has no animation for: hit.", problems.get(name, []), name)
+            problems[name].remove("Its model has no animation for: hit.")
+            if not problems[name]:
+                del problems[name]
         for name, ps in problems.items():
             self.assertTrue(all("sets no" in p for p in ps), (name, ps))
         self.assertLessEqual(len(problems), 6)

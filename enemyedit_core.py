@@ -520,7 +520,8 @@ class Creature:
         out = []
         for n in walk(self.entity):
             for k, v in n.fields:
-                if k in SEQUENCE_KEYS and isinstance(v, str) and v.strip() \
+                if (k in SEQUENCE_KEYS or (k == "Animation" and n.type_name == "CPlayAnimationAction")) \
+                        and isinstance(v, str) and v.strip() \
                         and v.strip().lower() not in ENGINE_SEQUENCES and v.strip() not in out:
                     out.append(v.strip())
         return out
@@ -699,6 +700,101 @@ class Creature:
         if not file.strip():
             raise ItemError("Pick a sound file.")
         sound.node.set("Sound", file.strip())
+
+    # -- animations it plays now and then -------------------------------------------
+    #
+    # What a creature does after each attack is its attack AI's Shoot Completed. 64 shipped creatures use it, nearly
+    # all as a CRandomAction (it has no weights: each option is equally likely); 86 of its options play an animation
+    # with a CPlayAnimationAction, every one Stop on last frame / End Sequence Idle / AI To Interrupt CSkeletonAI (the
+    # Swordsman Dual's spellcast). The other options shipped there all select a skill, which is the next attack, so a
+    # filler option that does nothing is a CDelayAction with no Next Action (vanilla's Titan Village map has one).
+
+    def _attack_ai(self) -> ResourceNode | None:
+        ai = self.activity("CSkeletonAI")
+        return child(ai, "Attack AI") if ai is not None else None
+
+    def unplayed_animations(self) -> list[str]:
+        """The model's animations nothing plays: not called by the creature, and not one the game plays by itself
+        (walking, dying, being hit, idling). The wolf's Howl is one."""
+        info = model_info(self.lib, self.model)
+        called = self.sequences_used()
+        engine = re.compile(r"^(idle|walk|run|death|dead|hit|gethit|getup|fidget)\d*$", re.I)
+        return [c for c in info.clip_names if not engine.match(c)
+                and not any(re.fullmatch(re.escape(s) + r"\d*", c, re.I) for s in called)]
+
+    def after_attack(self) -> list[tuple[str, int, int]]:
+        """(animation, options that play it, options in all) for each animation played after attacks."""
+        atk = self._attack_ai()
+        sc = child(atk, "Shoot Completed") if atk is not None else None
+        if sc is None or sc.type_name != "CRandomAction":
+            return []
+        opts = child(sc, "Action").items()
+        counts: dict[str, int] = {}
+        for o in opts:
+            for n in walk(o):
+                if n.type_name == "CPlayAnimationAction" and (n.get("Animation") or "").strip():
+                    counts[n.get("Animation").strip()] = counts.get(n.get("Animation").strip(), 0) + 1
+                    break
+        return [(a, k, len(opts)) for a, k in counts.items()]
+
+    def after_attack_choices(self) -> int | None:
+        """How many choices it makes after an attack: 0 when it does nothing then, None when what it does isn't a
+        random choice (an animation can't be added to that)."""
+        atk = self._attack_ai()
+        sc = child(atk, "Shoot Completed") if atk is not None else None
+        if sc is None:
+            return 0 if atk is not None else None
+        return len(child(sc, "Action").items()) if sc.type_name == "CRandomAction" else None
+
+    def play_after_attack(self, animation: str, one_in: int = 4) -> tuple[int, int]:
+        """Play `animation` after some of its attacks: 1 in `one_in` when it does nothing after attacks yet, else as
+        one more of the choices it already makes. Returns (1, options in all)."""
+        animation = animation.strip()
+        info = model_info(self.lib, self.model)
+        if not info.finds(animation):
+            raise ItemError(f"Its model has no animation called {animation}.")
+        same = [a for a, _k, _n in self.after_attack() if a.lower() == animation.lower()]
+        if same:
+            raise ItemError(f"It already plays {same[0]} after attacks.")
+        atk = self._attack_ai()
+        if atk is None:
+            raise ItemError("It has no attack, so nothing comes after one.")
+        play = ResourceNode("CMultipleActionsAction", [("Action", ResourceNode("Array", [
+            ("Item Count", "1"),
+            ("Action", ResourceNode("CPlayAnimationAction", [
+                ("Animation", animation), ("Random From Sequencial Set", "0"), ("Target Name", "$Trigger"),
+                ("When Done", "Stop on last frame"), ("End Sequence Name", "Idle"), ("Delay Between Targets", "0"),
+                ("Play In Reverse", "0"), ("AI To Interrupt", "CSkeletonAI")]))]))])
+        sc = child(atk, "Shoot Completed")
+        if sc is None:
+            if not 1 <= one_in <= 20:
+                raise ItemError("Pick how often, from every attack to 1 in 20.")
+            opts = [("Item Count", str(one_in)), ("Action", play)] + [
+                ("Action", ResourceNode("CDelayAction", [("Next Action", ""), ("Delay", "0"), ("Plus or Minus", "0"),
+                                                         ("Forget Trigger", "0")])) for _ in range(one_in - 1)]
+            atk.set("Shoot Completed", ResourceNode("CRandomAction", [("Action", ResourceNode("Array", opts))]))
+            return 1, one_in
+        if sc.type_name != "CRandomAction":
+            raise ItemError("What it does after attacks isn't a random choice, so an animation can't be added to it "
+                            "without changing what it does.")
+        arr = child(sc, "Action")
+        arr.fields.append(("Action", play))
+        arr.set("Item Count", str(len(arr.items())))
+        return 1, len(arr.items())
+
+    def stop_after_attack(self, animation: str) -> None:
+        atk = self._attack_ai()
+        sc = child(atk, "Shoot Completed") if atk is not None else None
+        if sc is None or sc.type_name != "CRandomAction":
+            return
+        arr = child(sc, "Action")
+        keep = [(k, v) for k, v in arr.fields if not (isinstance(v, ResourceNode) and any(
+            n.type_name == "CPlayAnimationAction" and (n.get("Animation") or "").strip().lower() == animation.lower()
+            for n in walk(v)))]
+        arr.fields = keep
+        arr.set("Item Count", str(len(arr.items())))
+        if all(o.type_name == "CDelayAction" and not o.get("Next Action") for o in arr.items()):
+            atk.set("Shoot Completed", "")      # only fillers left: back to doing nothing after attacks
 
     # -- drops ----------------------------------------------------------------------
 

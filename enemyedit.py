@@ -26,7 +26,7 @@ from PySide6.QtWidgets import (
     QApplication, QComboBox, QDialog, QDialogButtonBox, QDockWidget, QDoubleSpinBox, QFileDialog,
     QFormLayout, QGridLayout, QGroupBox, QHBoxLayout, QInputDialog, QLabel, QLineEdit, QListWidget,
     QListWidgetItem, QMainWindow, QMessageBox, QPlainTextEdit, QPushButton, QScrollArea, QSplitter,
-    QStackedWidget, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget,
+    QSpinBox, QStackedWidget, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget,
 )
 
 import canedit
@@ -640,7 +640,8 @@ class AddAnimationDialog(QDialog):
         j = addanim.joins(self.names, n)
         self.words.setText(f"It starts with {like}'s strikes and sounds. "
                            + (f"Creatures that call {j[0]} will play it too, chosen at random among the {j[0]}s."
-                              if j else "Nothing calls it yet: a creature plays it only if it is set to."))
+                              if j else "Nothing plays it yet: use Play one after attacks... on the Model card to have it played now "
+                              "and then between attacks."))
 
     def _add(self):
         if self.gltf is None:
@@ -1654,6 +1655,28 @@ class EnemyWindow(QMainWindow):
         if used:
             lay.addWidget(note("This creature uses: " + ", ".join(used) + ". Another model must "
                                "have all of them."))
+        for anim, k, n_opts in c.after_attack():
+            row = QHBoxLayout()
+            row.addWidget(QLabel(f"After attacks: <a href='{anim}'>{anim}</a>, {k} in {n_opts}"))
+            row.itemAt(0).widget().linkActivated.connect(self.preview.play)
+            row.addStretch(1)
+            rm = QPushButton("Stop")
+            rm.setToolTip(f"Stop playing {anim} after attacks.")
+            rm.clicked.connect(lambda _=False, a=anim: self.edit(f"Stop {a}",
+                                                                 lambda: self.creature.stop_after_attack(a), True))
+            row.addWidget(rm)
+            lay.addLayout(row)
+        unplayed = c.unplayed_animations()
+        if unplayed:
+            lay.addWidget(note("Nothing plays: " + ", ".join(unplayed) + ". Play one after attacks to use it."))
+        after = QPushButton("Play one after attacks...")
+        choices = c.after_attack_choices()
+        after.setEnabled(choices is not None and bool(info.clips))
+        after.setToolTip("Now and then after an attack, it plays an animation: a howl, a roar, a taunt."
+                         if choices is not None else
+                         "What it does after attacks isn't a random choice, so nothing can be added to it.")
+        after.clicked.connect(self.play_after_attack)
+        lay.addWidget(after)
         if info.scaling:
             lay.addWidget(note(f"Size: {info.scaling}. The size belongs to the model, so it "
                                "can't be changed for one creature."))
@@ -1922,6 +1945,43 @@ class EnemyWindow(QMainWindow):
             n = len(dlg.written)
             self.statusBar().showMessage(f"Timing saved into your mod ({n} animation file{'s' * (n != 1)}). "
                                          "Install your mod to try it.", 15000)
+
+    def play_after_attack(self):
+        c = self.creature
+        if c is None:
+            return
+        info = core.model_info(self.lib, c.model)
+        unplayed = c.unplayed_animations()
+        names = unplayed + [x for x in info.clip_names if x not in unplayed]
+        choices = c.after_attack_choices() or 0
+        dlg = QDialog(self)
+        dlg.setWindowTitle("Play one after attacks")
+        lay = QVBoxLayout(dlg)
+        form = QFormLayout()
+        anim = QComboBox()
+        anim.addItems(names)
+        form.addRow("Animation", anim)
+        often = QSpinBox()
+        often.setRange(1, 20)
+        often.setValue(4)
+        often.setPrefix("1 in ")
+        if choices:
+            often.setEnabled(False)
+            often.setValue(choices + 1)
+        form.addRow("How often", often)
+        lay.addLayout(form)
+        lay.addWidget(note(f"It already makes one of {choices} choices after each attack (mostly picking its next "
+                           f"attack), so this becomes one more: 1 in {choices + 1}." if choices else
+                           "After that many attacks on average it stops, plays it, and fights on. The others do "
+                           "nothing, so its attacks don't change."))
+        buttons = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
+        buttons.accepted.connect(dlg.accept)
+        buttons.rejected.connect(dlg.reject)
+        lay.addWidget(buttons)
+        anim.currentTextChanged.connect(self.preview.play)
+        if dlg.exec() == QDialog.Accepted:
+            a, n = anim.currentText(), often.value()
+            self.edit(f"Play {a} after attacks", lambda: self.creature.play_after_attack(a, n), True)
 
     def add_animation(self):
         c = self.creature

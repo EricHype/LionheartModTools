@@ -138,6 +138,69 @@ class AddAnimationTest(unittest.TestCase):
                       self.lib.read("Resources/Models3D/Own/Two Bites/Attack03.ANIMATION.TXT").decode("latin-1"))
 
 
+@unittest.skipUnless(DAT.is_file(), "needs data.dat.vanilla.bak")
+class AfterAttackTest(unittest.TestCase):
+    """Playing an animation after some attacks: the Swordsman Dual's spellcast, 86 shipped. In game 2026-12-27 a wolf
+    set to howl after 1 in 3 attacks howled after some bites and kept attacking; the user watched it."""
+
+    def setUp(self):
+        self.mt = tempfile.TemporaryDirectory()
+        self.mod = new_mod(Path(self.mt.name))
+        self.lib = Library(DAT, self.mod)
+
+    def tearDown(self):
+        self.mt.cleanup()
+
+    def can(self, name):
+        return next(x for x in core.creature_cans(self.lib) if x.endswith("/" + name + ".can"))
+
+    def test_a_wolf_howls(self):
+        c = core.Creature.from_library(self.lib, WOLF)
+        self.assertEqual(c.unplayed_animations(), ["Howl"])
+        self.assertEqual(c.after_attack_choices(), 0)
+        self.assertEqual(c.play_after_attack("Howl", 3), (1, 3))
+        c.save_into_mod(self.mod)
+        c = core.Creature.from_library(Library(DAT, self.mod), WOLF)
+        self.assertEqual(c.after_attack(), [("Howl", 1, 3)])
+        self.assertEqual(c.unplayed_animations(), [])
+        self.assertIn("Howl", c.sequences_used())
+        self.assertEqual(c.missing_sequences(), [])
+        text = (self.mod / "files" / WOLF).read_bytes().decode("latin-1")
+        self.assertEqual(text.count("\n"), text.count("\r\n"))
+        self.assertIn("When Done=Stop on last frame\r\n", text)
+        self.assertEqual(text.count("=CDelayAction\r\n"), 2)
+        with self.assertRaisesRegex(ItemError, "already plays Howl"):
+            c.play_after_attack("howl")
+        with self.assertRaisesRegex(ItemError, "no animation called Roar"):
+            c.play_after_attack("Roar")
+        c.stop_after_attack("Howl")
+        self.assertEqual(c.after_attack_choices(), 0)          # only fillers left: back to nothing
+        self.assertEqual(core.child(c._attack_ai(), "Shoot Completed"), None)
+
+    def test_joins_the_choices_a_creature_already_makes(self):
+        c = core.Creature.from_library(self.lib, self.can("Swordsman Dual"))
+        self.assertIn("spellcast", c.sequences_used())          # read from its CPlayAnimationAction now
+        self.assertEqual(c.after_attack(), [("spellcast", 1, 5)])
+        n = c.after_attack_choices()
+        other = next(x for x in core.model_info(self.lib, c.model).clip_names if x.lower() != "spellcast")
+        self.assertEqual(c.play_after_attack(other, 9), (1, n + 1))   # how often is ignored: it is one more choice
+        c.stop_after_attack(other)
+        self.assertEqual(c.after_attack_choices(), n)
+        self.assertEqual(c.after_attack(), [("spellcast", 1, 5)])
+
+    def test_refused_when_not_a_random_choice(self):
+        for name in core.creature_cans(self.lib):
+            c = core.Creature.from_library(self.lib, name)
+            atk = c._attack_ai()
+            sc = core.child(atk, "Shoot Completed") if atk is not None else None
+            if sc is not None and sc.type_name != "CRandomAction":
+                break
+        self.assertIsNone(c.after_attack_choices())
+        clip = core.model_info(self.lib, c.model).clip_names[0]
+        with self.assertRaisesRegex(ItemError, "isn't a random choice"):
+            c.play_after_attack(clip)
+
+
 try:
     from PySide6.QtCore import QSettings
     from PySide6.QtWidgets import QApplication, QInputDialog, QMessageBox, QPushButton
@@ -184,6 +247,18 @@ class AddAnimationWindowTest(unittest.TestCase):
                 self.assertEqual(warned, [])
                 self.assertEqual(len(dlg.written), 3)
                 self.assertIn("Attack02", core.model_info(w.lib, w.creature.model).clip_names)
+                # and play an unplayed one after attacks, from the same card
+                w.open_rel(WOLF)
+                btn = next(b for b in w.cards_area.widget().findChildren(QPushButton)
+                           if b.text() == "Play one after attacks...")
+                self.assertTrue(btn.isEnabled())
+                w.edit("Play Howl", lambda: w.creature.play_after_attack("Howl", 3), True)
+                stops = [b for b in w.cards_area.widget().findChildren(QPushButton) if b.text() == "Stop"]
+                self.assertEqual(len(stops), 1)
+                stops[0].click()
+                self.assertEqual(w.creature.after_attack(), [])
+                w.undo.undo()
+                self.assertEqual(w.creature.after_attack(), [("Howl", 1, 3)])
                 w.creature = None
                 w.close()
             finally:

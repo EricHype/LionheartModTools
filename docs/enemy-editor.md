@@ -226,6 +226,22 @@ and clucked on some bites and bit normally on others, with no change to the wolf
 The model's list of animations is a count followed by their paths in all 190 shipped models that have any, so a new
 one is added to the end and the count goes up by one (`enemyedit_addanim.py`).
 
+### Playing it after attacks
+
+An animation under any other name, such as a `Roar` or a `Taunt`, is played only if the creature is set to play it.
+The Model card lists the model's animations that nothing plays (the shipped wolves have a `Howl` no wolf ever uses).
+**Play one after attacks...** picks one and how often: now and then after an attack, the creature stops, plays it,
+and fights on. **Stop** beside it takes it off again.
+
+This is how the Swordsman Dual casts a spell now and then: after each attack a creature can make a random choice
+(its attack AI's Shoot Completed, used by 64 shipped creatures), and one of the choices plays an animation. Each
+choice is equally likely. For a creature that makes no choice yet, the editor adds the animation and enough choices
+that do nothing to give the odds you picked, so its attacks don't change. A creature that already makes one (mostly
+picking its next attack, as spellcasters do) gets the animation as one more choice, so the odds are 1 in one more
+than it had. A few creatures do something other than a random choice there, and the button is greyed out for them.
+
+Proven in game 2026-12-27: a wolf set to howl after 1 in 3 attacks howled after some bites and kept attacking.
+
 ## Where it appears
 
 Beside the preview, **Where it appears** lists:
