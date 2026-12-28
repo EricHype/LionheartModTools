@@ -194,10 +194,10 @@ a bone the creatures need to launch from, or a model exported lying down. The co
 its animation, so the hit lands on the frame where your blow lands. The frame beside each is counted at 30 frames a
 second, as in the Blender kit. Save writes the animations' timing files into your mod.
 
-It is only for a model with animations of its own: one made in a Blender kit and imported, or one with a new
-skeleton. A model fitted onto a shipped creature moves with that creature's animations, whose timing already suits
-the motion; the button is greyed out for it, because changing those files would change every creature that wears
-them.
+It is only for a model with animations of its own: one made in a Blender kit and imported, one with a new
+skeleton, or one given its own with **Give it its own animations...** on the Sounds card. Otherwise the model moves
+with animations shared by every creature that wears them, and the button is greyed out.
+
 
 A strike placed after the animation's **Can Interrupt After** point is flagged: past it, something may cut the attack
 off before the blow lands. Twelve shipped attacks strike that late (the Ghoul Male's Attack02 at 73% against 60%), so
@@ -206,6 +206,25 @@ it is allowed. Shipped strikes all fall between 20% and 89%.
 Proven in game 2026-12-26: the kit serpent with its strikes moved (Attack01 from 28% to 55%, Attack02 from 73% to
 45%) was summoned and killed the player in three hits (5, 6, 4), so the game reads the rewritten files. The bot's
 frames are too far apart to time the blow itself.
+
+## Add an animation
+
+**Add an animation...** on the Model card gives a model an animation it doesn't have, such as a second attack. Give
+it its own animations first (Sounds card). Make a Blender kit, add a new action in Blender (copy an existing one to
+start from: Action Editor, the duplicate button beside the action's name), animate it, export as for the kit, and
+choose the file. Pick which of its animations to add and its name.
+
+The name decides who plays it. A creature calls an animation by its name, or its name plus a number, so an
+`Attack02` beside `Attack01` joins the attacks a creature already makes: one that calls `Attack` picks between them
+at random. A name nothing calls is only played by a creature set to call it. The new animation starts with the
+strikes and sounds of the one it's **like** (`Attack01` for `Attack02`); change them afterwards with Strike timing and
+the Sounds card.
+
+Proven in game 2026-12-27: a wolf given an `Attack02` (its bite with a full turn added, and a chicken's cluck) spun
+and clucked on some bites and bit normally on others, with no change to the wolf itself.
+
+The model's list of animations is a count followed by their paths in all 190 shipped models that have any, so a new
+one is added to the end and the count goes up by one (`enemyedit_addanim.py`).
 
 ## Where it appears
 

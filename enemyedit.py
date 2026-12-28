@@ -38,6 +38,7 @@ import blender_kit as kit
 import enemyedit_reach as reach
 import enemyedit_sound as sound_import
 import enemyedit_modelsound as modelsound
+import enemyedit_addanim as addanim
 import itemedit
 import itemedit_setup as setup
 import itemedit_test as testmenu
@@ -560,6 +561,98 @@ class ImportWizard(QDialog):
             QMessageBox.information(self, APP, "Wait for it to finish first.")
             return
         super().reject()
+
+
+class AddAnimationDialog(QDialog):
+    """Add an animation to a model the mod owns: a glTF file (from the Blender kit), which of its animations, the name
+    it gets, and the animation it is like (whose triggers and sounds it starts with). enemyedit_addanim.py does it."""
+
+    def __init__(self, parent, lib: Library, mod: Path, ref: str):
+        super().__init__(parent)
+        self.setWindowTitle("Add an animation")
+        self.lib, self.mod, self.ref, self.written, self.gltf = lib, mod, ref, [], None
+        self.names = addanim.clip_names(lib, ref)
+        lay = QVBoxLayout(self)
+        lay.addWidget(note("Animate it in a Blender kit (Model card), export the file as glTF, and choose it here. A "
+                           "creature plays an animation by its name, or its name plus a number: an Attack02 beside "
+                           "Attack01 joins the attacks it already makes."))
+        form = QFormLayout()
+        pick = QPushButton("Choose a glTF file...")
+        pick.clicked.connect(self._choose)
+        self.file_label = QLabel("(none)")
+        row = QHBoxLayout()
+        row.addWidget(pick)
+        row.addWidget(self.file_label, 1)
+        form.addRow("File", row)
+        self.anim = QComboBox()
+        self.anim.currentTextChanged.connect(self._suggest)
+        form.addRow("Its animation", self.anim)
+        self.name = QLineEdit()
+        self.name.textChanged.connect(self._explain)
+        form.addRow("Name", self.name)
+        self.like = QComboBox()
+        self.like.addItems(self.names)
+        form.addRow("Like", self.like)
+        lay.addLayout(form)
+        self.words = note("")
+        lay.addWidget(self.words)
+        buttons = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
+        buttons.button(QDialogButtonBox.Ok).setText("Add it")
+        buttons.accepted.connect(self._add)
+        buttons.rejected.connect(self.reject)
+        lay.addWidget(buttons)
+
+    def _choose(self):
+        f, _ = QFileDialog.getOpenFileName(self, "Choose an animation", "", "glTF (*.glb *.gltf)")
+        if f:
+            self.set_file(Path(f))
+
+    def set_file(self, path: Path):
+        from gltf_to_gr2 import read_gltf_or_glb
+        try:
+            gltf, _ = read_gltf_or_glb(path)
+        except Exception as e:
+            QMessageBox.warning(self, APP, f"That file can't be read: {e}")
+            return
+        names = [a.get("name", "") for a in gltf.get("animations", [])]
+        if not names:
+            QMessageBox.warning(self, APP, "That file has no animations. Export it from Blender with the action "
+                                "included.")
+            return
+        self.gltf = path
+        self.file_label.setText(path.name)
+        self.anim.clear()
+        new = [n for n in names if n.lower() not in {x.lower() for x in self.names}]
+        self.anim.addItems(new + [n for n in names if n not in new])   # the ones the model lacks first
+
+    def _suggest(self, text):
+        if text and not self.name.text():
+            self.name.setText(text)
+        self._explain()
+
+    def _explain(self):
+        n = self.name.text().strip()
+        if not n:
+            self.words.setText("")
+            return
+        like = addanim.similar_clip(self.names, n)
+        self.like.setCurrentText(like)
+        j = addanim.joins(self.names, n)
+        self.words.setText(f"It starts with {like}'s strikes and sounds. "
+                           + (f"Creatures that call {j[0]} will play it too, chosen at random among the {j[0]}s."
+                              if j else "Nothing calls it yet: a creature plays it only if it is set to."))
+
+    def _add(self):
+        if self.gltf is None:
+            QMessageBox.warning(self, APP, "Choose the glTF file first.")
+            return
+        try:
+            self.written = addanim.add_animation(self.lib, self.mod, self.ref, self.name.text().strip(), self.gltf,
+                                                 self.anim.currentText() or None, self.like.currentText())
+        except icore.ItemError as e:
+            QMessageBox.warning(self, APP, str(e))
+            return
+        self.accept()
 
 
 class StrikeDialog(QDialog):
@@ -1576,10 +1669,18 @@ class EnemyWindow(QMainWindow):
         own = core.owns_clips(self.lib, info)
         strike.setEnabled(own)
         strike.setToolTip("When each blow of this model's own animations lands." if own else
-                          "This model moves with another's animations, so their timing already suits it. Only a "
-                          "model with animations of its own (made in a Blender kit) has timing to set.")
+                          "This model moves with another's animations, shared by every creature on them. Give it "
+                          "its own animations first (on the Sounds card).")
         strike.clicked.connect(lambda: self.strike_timing(info))
         lay.addWidget(strike)
+        add = QPushButton("Add an animation...")
+        owned = modelsound.owns_model(self.lib, c.model)
+        add.setEnabled(owned)
+        add.setToolTip("A new animation from a Blender kit, such as a second attack." if owned else
+                       "Its animations are shared by every creature on this model. Give it its own animations first "
+                       "(on the Sounds card).")
+        add.clicked.connect(self.add_animation)
+        lay.addWidget(add)
         return box
 
     # -- actions ------------------------------------------------------------------------
@@ -1820,6 +1921,16 @@ class EnemyWindow(QMainWindow):
         if dlg.exec() == QDialog.Accepted and dlg.written:
             n = len(dlg.written)
             self.statusBar().showMessage(f"Timing saved into your mod ({n} animation file{'s' * (n != 1)}). "
+                                         "Install your mod to try it.", 15000)
+
+    def add_animation(self):
+        c = self.creature
+        if c is None or not self._need_mod():
+            return
+        dlg = AddAnimationDialog(self, self.lib, self.mod, c.model)
+        if dlg.exec() == QDialog.Accepted and dlg.written:
+            self.rebuild()
+            self.statusBar().showMessage(f"{dlg.name.text().strip()} is in your mod ({len(dlg.written)} files). "
                                          "Install your mod to try it.", 15000)
 
     def blender_kit(self):

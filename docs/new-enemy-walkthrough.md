@@ -95,6 +95,11 @@ same names. That creature decides when each strike lands, as a share of the anim
 6. If a blow lands on a different frame from the STRIKE marker, press **Strike timing...** on the Model card after
    importing, and move the strike to your frame.
 
+**A new animation, such as a second attack,** works on any model with its own animations, fitted ones included: press
+**Give it its own animations...** on the Sounds card first. Then make a kit, duplicate an action in Blender, animate it,
+export, and use **Add an animation...** on the Model card. Name it `Attack02` beside an `Attack01` and the creature
+mixes it into its attacks by itself.
+
 ## 4. Make it an enemy
 
 The new enemy is a copy of an existing creature, so it starts with that creature's stats, attacks, sounds and
